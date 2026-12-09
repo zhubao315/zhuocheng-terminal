@@ -92,6 +92,20 @@
 
 ---
 
+## 3.3 新增风险：官网埋点与离线原则冲突（审计期发现）
+
+审计期间（2026-12-09）远端新增了统一 PostHog 云埋点 `docs/zhubao-analytics.js`，请求 `https://us.i.posthog.com`，并注入到 `docs/index.html`、`docs/offline.html`、`docs/preview.html`。
+
+| 位置 | 是否应含外部埋点 | 本次处理 |
+|---|---|---|
+| `docs/index.html`（官网落地页） | 可接受（联网浏览场景，需符合隐私政策） | ✅ 保留，并在 `PRIVACY.md` 披露 |
+| `docs/offline.html`（离线演示） | **不应含**——破坏「零网络依赖」承诺 | ✅ 已通过源码重建移除，APK 内亦为 0 |
+| `docs/preview.html` | 视定位而定 | ⚠️ 待决策 |
+
+**风险定性**：`offline.html` 与 APK 是该产品「离线优先」的核心 proving ground。任何外部请求都会使离线断言失效。建议将埋点严格限制在官网落地页，并建立构建门禁：离线产物若出现 `http(s)://` 外部请求即构建失败。
+
+---
+
 ## 4. 工程化现状
 
 | 维度 | 现状 | 评价 |
