@@ -13,8 +13,12 @@ TPL = ROOT / 'web' / 'offline' / 'app.html'
 CSS = ROOT / 'web' / 'offline' / 'app.css'
 JS = ROOT / 'web' / 'offline' / 'app.js'
 DATA_DIR = ROOT / 'data'
+SW_TPL = ROOT / 'web' / 'pwa' / 'sw.template.js'
+PWA_CLIENT = ROOT / 'web' / 'pwa' / 'pwa-client.js'
 VERSION_FILE = ROOT / 'version.json'
 OUT = ROOT / 'docs' / 'offline.html'
+SW_OUT = ROOT / 'docs' / 'service-worker.js'
+PWA_CLIENT_OUT = ROOT / 'docs' / 'pwa-client.js'
 
 
 def load_items(name):
@@ -48,7 +52,19 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding='utf-8')
 
+    # Service Worker：注入 cache 版本（app-cache），版本号单一真源
+    sw = SW_TPL.read_text(encoding='utf-8')
+    sw = sw.replace('/*__SW_VERSION__*/', version['app'] + '-' + version['cache'])
+    if '/*__SW_VERSION__*/' in sw:
+        raise SystemExit('构建失败：SW 版本占位符未替换')
+    SW_OUT.write_text(sw, encoding='utf-8')
+
+    # PWA 客户端增强脚本（仅落地页引用；offline.html 保持单文件零依赖）
+    PWA_CLIENT_OUT.write_text(PWA_CLIENT.read_text(encoding='utf-8'), encoding='utf-8')
+
     print('built', OUT)
+    print('built', SW_OUT)
+    print('built', PWA_CLIENT_OUT)
     print('version:', version['app'], '/ corpus', version['corpus'], '/ schema', version['schema'], '/ cache', version['cache'])
     print('items:', ', '.join('%s=%d' % (k, len(v)) for k, v in payload.items()))
     print('size:', OUT.stat().st_size, 'bytes')

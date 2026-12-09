@@ -22,4 +22,6 @@ promotion/screen-qa/
 promotion/screen-manual-qa/
 promotion/responsive-qa/
 promotion/logic-qa/
+promotion/pwa-qa/
+promotion/tablet-qa/
 promotion/*-qa/.profile-*

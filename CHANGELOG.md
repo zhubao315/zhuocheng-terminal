@@ -1,5 +1,19 @@
 # 更新日志
 
+## v2.1.4 PWA 多端增强（2026-12-09 续）· V2.5 工程闭环
+
+本轮完成 V2.5 PWA 多端版全部 7 项任务，仍用**无头 Chrome + CDP 设备模拟（虚机模拟器）**验证。版本号保持 v2.1.4，APK 未重打（签名指纹与 SHA 不变）；改动集中在网页产物、PWA 新文件与工程脚本。
+
+- **PWA 可安装（2.5-1）**：新增 `docs/manifest.webmanifest`（相对路径适配 `/zhuocheng-terminal/` 子路径）与 6 个图标（`docs/icons/`，「拙」字印章风格，192/512/maskable/apple-touch/32/favicon），`tools/gen_pwa_icons.py` 可复现。offline.html 与 index.html 接入 manifest/图标链接。
+- **Service Worker 离线缓存（2.5-2）**：新增 `web/pwa/sw.template.js`，构建期由 `version.json` 注入缓存版本生成 `docs/service-worker.js`。应用壳 Cache First、语料随版本内嵌、用户数据只走 localStorage（SW 不代理/不缓存/不上传）。**发现并修复 P0 缺陷**：`url.pathname` 与完整 `registration.scope` URL 比较永远不匹配，SW 从不 `respondWith`，在线被网络掩盖、离线白屏；修复为 `new URL(scope).pathname` 后比较。
+- **子路径兼容（2.5-3）**：新增 `promotion/pwa_test_server.py` 严格模拟 GitHub Pages 子路径（根路径返回 404）；`promotion/pwa_qa.mjs` 校验全部资源 200、manifest 解析、图标齐全、SW scope 正确。
+- **安装引导/更新提示/离线回退（2.5-4）**：新增 `web/pwa/pwa-client.js`→`docs/pwa-client.js`，http(s) 下注册 SW、显示安装提示、检测新版本刷新、离线状态；`file://`（APK WebView）下整体静默，不打扰信息屏。落地页加 PWA 安装说明。
+- **iOS 适配（2.5-5）**：`viewport-fit=cover` + `apple-mobile-web-app-*` meta 就位；信息屏与顶栏 padding 叠加 `env(safe-area-inset-top/bottom,0px)`，刘海屏 standalone 不再遮挡。**iOS 真机未验证**，如实标注。
+- **平板布局（2.5-6）**：新增 `promotion/tablet_qa.mjs`，820×1180 / 1194×834 / 768×1024 横竖屏信息屏六栏目 + 完整模式七页 + 配置面板，**74/74 通过、零 JS 错误**，截图见 `promotion/tablet-qa/`。
+- **兼容矩阵（2.5-7）**：新增 `docs/DEVICE_MATRIX.md`，如实分真机 / 模拟器 / 未验证三级，不把模拟器通过当真机通过。
+
+- **验证总结**：响应式 90/90、逻辑 12/12、PWA 32/32（真实停服后离线启动）、平板 74/74，合计 **208 项零失败**；Python 全套 28/28 + 产物门禁 6/6。全部为桌面 Chromium 设备模拟，真机项沿用 v2.1.4 历史记录。复现命令见 `docs/DEVICE_MATRIX.md`。
+
 ## v2.1.4 工程增强（2026-12-09 续）· 虚机模拟器验证 + 320px 响应式修复
 
 本轮在**无真机 / 无原生 AVD** 环境下，用无头 Chrome + CDP 设备模拟（「虚机模拟器」）完成 V2.2 剩余三项任务；版本号仍为 v2.1.4，APK 未重打（签名指纹与 SHA 不变），改动集中在网页产物 `offline.html` 与工程脚本。

@@ -51,21 +51,26 @@ V2.2 稳定与统一  ──┬──> V2.5 PWA 多端 ──> V3.0 原生 App �
 
 | 编号 | 任务 | 修改文件 | 依赖 | 交付物 | 验收门禁 |
 |---|---|---|---|---|---|
-| 2.5-1 | `manifest.webmanifest` + 图标 + 启动画面 | `docs/manifest.webmanifest`(新)、`docs/icons/`(新) | 2.2-1 | 可安装 | Chrome 安装到桌面成功 |
-| 2.5-2 | `service-worker.js`：应用壳 Cache First、语料版本化、用户数据只走 IndexedDB | `docs/service-worker.js`(新) | 2.5-1 | 离线启动 | 首次访问后断网重启可用 |
-| 2.5-3 | 正确处理 GitHub Pages 子路径 `/zhuocheng-terminal/`，禁止根目录请求 | `docs/index.html`、`docs/offline.html`、SW 注册 | 2.5-2 | 子路径兼容 | 所有资源 URL 实测 200 |
-| 2.5-4 | 更新提示 + 安装引导 + 离线回退页 | `docs/index.html`、`docs/offline.html` | 2.5-2 | 完整 PWA 体验 | 新版本提示、离线回退可见 |
-| 2.5-5 | iOS Safari 适配：`viewport-fit=cover`、safe-area、standalone、分享导出 | `web/offline/app.html`、`app.css` | 2.5-1 | iOS 可用 | iPhone 真机验证（未验证则如实标注） |
-| 2.5-6 | 平板双栏 / 三栏响应式布局、横竖屏自适应 | `web/offline/app.css` | 2.2-6 | 平板形态 | 820×1180、1194×834 截图通过 |
-| 2.5-7 | Swift / Chrome / Edge / iPadOS 兼容性验证矩阵 | `docs/DEVICE_MATRIX.md`(新) | 2.5-5 | 真实兼容表 | 未测平台标「未验证」 |
+| 2.5-1 | `manifest.webmanifest` + 图标 + 启动画面 | `docs/manifest.webmanifest`、`docs/icons/`、`web/pwa/` | 2.2-1 | ✅ 完成 | 6 图标 + manifest，模拟器校验 200/解析通过；真机安装未验证 |
+| 2.5-2 | `service-worker.js`：应用壳 Cache First、语料版本化、用户数据只走 localStorage | `web/pwa/sw.template.js`→`docs/service-worker.js` | 2.5-1 | ✅ 完成 | **真实停服后离线启动通过**（32/32）；修复 scope 路径判断 P0 缺陷 |
+| 2.5-3 | 正确处理 GitHub Pages 子路径 `/zhuocheng-terminal/`，禁止根目录请求 | `promotion/pwa_test_server.py`、`pwa_qa.mjs`、`docs/index.html` | 2.5-2 | ✅ 完成 | 子路径资源全 200、根路径 404、SW scope 正确 |
+| 2.5-4 | 更新提示 + 安装引导 + 离线回退页 | `web/pwa/pwa-client.js`→`docs/pwa-client.js`、`docs/index.html` | 2.5-2 | ✅ 完成 | file:// 静默；http 下注册 SW/安装引导/更新提示/离线状态 |
+| 2.5-5 | iOS Safari 适配：`viewport-fit=cover`、safe-area、standalone、分享导出 | `web/offline/app.html`、`app.css` | 2.5-1 | 🧪 静态+模拟器 | `env(safe-area-inset-*)` 叠加已加；**iOS 真机未验证** |
+| 2.5-6 | 平板双栏 / 三栏响应式布局、横竖屏自适应 | `web/offline/app.css`、`promotion/tablet_qa.mjs` | 2.2-6 | ✅ 完成 | 820×1180、1194×834、768×1024 共 74/74 通过、0 JS 错误 |
+| 2.5-7 | Swift / Chrome / Edge / iPadOS 兼容性验证矩阵 | `docs/DEVICE_MATRIX.md` | 2.5-5 | ✅ 完成 | 如实标注真机/模拟器/未验证三级，见矩阵 |
 
-**V2.5 验收标准**：
+**V2.5 验收标准**（诚实标注）：
 
-- [ ] Android Chrome 安装成功、离线启动成功
-- [ ] iOS Safari 添加到主屏幕、离线启动成功
-- [ ] 平板横竖屏布局合理、无溢出
-- [ ] 用户数据不因缓存更新丢失
-- [ ] 所有资源路径在子路径下 200
+- [x] 平板横竖屏布局合理、无溢出（模拟器 74/74）
+- [x] 所有资源路径在子路径下 200（PWA QA 32/32，根路径 404）
+- [x] 用户数据不因缓存更新丢失（数据只走 localStorage，SW 不代理）
+- [x] 离线启动成功（真实停服后 SW 接管，Chromium 模拟器验证）
+- [ ] Android Chrome 真机安装 + 离线启动（**未验证**，仅模拟器）
+- [ ] iOS Safari 真机添加到主屏幕 + 离线启动（**未验证**，仅静态 meta/safe-area 校验）
+
+**本轮修复的真实缺陷**（由模拟器 QA 发现）：
+1. **SW scope 判断错误（P0）**：`url.pathname` 与完整 `registration.scope` URL 比较，永远不匹配，SW 从不 `respondWith`，在线被网络掩盖、离线白屏。修复为 `new URL(scope).pathname` 后比较。
+2. **iOS 安全区未叠加**：信息屏 padding 未含 `env(safe-area-inset-top/bottom)`，刘海屏 standalone 会遮挡顶栏，已补。
 
 ---
 

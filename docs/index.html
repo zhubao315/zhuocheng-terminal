@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>拙诚日课 · ZhuoCheng Daily</title>
 <meta name="description" content="把旧手机变成一张常亮的修身桌面。离线金句、AI伴读、曾国藩日课与微习惯终端。OFFLINE FIRST · ZERO API KEY。">
+<meta name="theme-color" content="#0f1318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="拙诚日课">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/favicon.ico" sizes="any">
 <style>
   :root {
     --bg: #0e1116; --bg2: #10141b; --card: #171c24; --card2: #1d242f; --line: #2a3342;
@@ -405,6 +411,13 @@ records/YYYY-MM-DD.json 每日档案 · CLI（once / dry-run / check / doctor）
     </div>
   </div>
   <div class="step">
+    <div class="no">P</div>
+    <div class="body">
+      <h3>或安装 PWA（无需 APK，手机 / 平板 / 桌面）</h3>
+      <p>用 Chrome / Edge 打开本站，地址栏右侧的「安装」图标或页面底部出现的「安装到桌面」提示即可把拙诚日课装成独立应用。安装后可离线启动（应用壳已缓存），数据仍只存在本机浏览器。<b>iPhone / iPad</b> 请用 Safari「分享 → 添加到主屏幕」。<span id="pwaHint">（若浏览器支持安装，页面下方会显示安装按钮。）</span></p>
+    </div>
+  </div>
+  <div class="step">
     <div class="no">1</div>
     <div class="body">
       <h3>（可选 · 仅桥接版）克隆仓库</h3>
@@ -459,5 +472,6 @@ python manage.py start        <span class="c"># 或用管理器后台运行</spa
   <div>Code &amp; corpus under MIT · 全离线版 2.1 自研本地引擎 · APK 基座来自 <a href="https://ersinkoc.github.io/phonebox/" target="_blank" rel="noopener">PhoneBox</a></div>
 </footer>
 
+<script src="./pwa-client.js" defer></script>
 </body>
 </html>
