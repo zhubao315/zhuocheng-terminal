@@ -34,34 +34,68 @@
     return 'web';
   }
 
-  // ---- 常亮：Web 用 Wake Lock；原生插件存在则优先用原生 ----
+  // ---- 常亮 ----
+  // Capacitor 6+（含 8）使用 ESM registerPlugin，window.Capacitor.Plugins 全局已不存在；
+  // 原生方法由 native-bridge 注入的 Capacitor.nativePromise(plugin, method, opts) 实际调用。
+  // 因此单文件 Web Core 无需打包 ESM，直接走该桥接即可真正驱动原生 KeepAwake 插件。
+  // 插件缺失 / 调用失败 / 非原生环境时，静默回退 Web Wake Lock API。
   var wakeLock = null;
-  function keepScreenAwake(on) {
-    try {
-      var c = cap();
-      if (c && c.Plugins && c.Plugins.KeepAwake) {
-        var p = c.Plugins.KeepAwake;
-        if (on) return Promise.resolve(p.keepAwake && p.keepAwake()).then(function () { return true; }).catch(function () { return false; });
-        return Promise.resolve(p.allowSleep && p.allowSleep()).then(function () { return true; }).catch(function () { return false; });
-      }
-    } catch (e) { /* 回退 Web */ }
+  var awakeBackend = 'none'; // 'native' | 'web' | 'unsupported' | 'none'
 
+  function nativeKeepAwake(on) {
+    var c = cap();
+    if (!c) return null;
+    var method = on ? 'keepAwake' : 'allowSleep';
+    // Capacitor 6+：nativePromise 桥接
+    if (typeof c.nativePromise === 'function' && (!c.isNativePlatform || c.isNativePlatform())) {
+      return Promise.resolve(c.nativePromise('KeepAwake', method, {}))
+        .then(function () { awakeBackend = 'native'; return true; })
+        .catch(function () { return null; }); // 插件未注册 -> 回退 Web
+    }
+    // Capacitor 5 及更早：全局 Plugins
+    if (c.Plugins && c.Plugins.KeepAwake) {
+      var p = c.Plugins.KeepAwake;
+      return Promise.resolve(p[method] && p[method]())
+        .then(function () { awakeBackend = 'native'; return true; })
+        .catch(function () { return null; });
+    }
+    return null;
+  }
+
+  function webKeepAwake(on) {
     try {
-      if (!('wakeLock' in navigator)) return Promise.resolve(false);
+      if (!global.navigator || !('wakeLock' in navigator)) {
+        awakeBackend = 'unsupported';
+        return Promise.resolve(false);
+      }
       if (on) {
-        if (wakeLock) return Promise.resolve(true);
+        if (wakeLock) { awakeBackend = 'web'; return Promise.resolve(true); }
         return navigator.wakeLock.request('screen').then(function (lock) {
           wakeLock = lock;
           if (lock.addEventListener) lock.addEventListener('release', function () { wakeLock = null; });
+          awakeBackend = 'web';
           return true;
-        }).catch(function () { return false; });
+        }).catch(function () { awakeBackend = 'unsupported'; return false; });
       }
       if (wakeLock) {
         try { wakeLock.release(); } catch (e) {}
         wakeLock = null;
       }
+      awakeBackend = 'web';
       return Promise.resolve(true);
-    } catch (e) { return Promise.resolve(false); }
+    } catch (e) { awakeBackend = 'unsupported'; return Promise.resolve(false); }
+  }
+
+  function keepScreenAwake(on) {
+    var n = null;
+    try { n = nativeKeepAwake(on); } catch (e) { n = null; }
+    if (n && typeof n.then === 'function') {
+      return n.then(function (ok) {
+        if (ok === true) return true;
+        return webKeepAwake(on);
+      });
+    }
+    return webKeepAwake(on);
   }
 
   // ---- 导出文件：Blob + <a download>；原生插件优先 ----
@@ -128,8 +162,19 @@
   }
 
   var api = {
-    version: '1.0.0',
+    version: '1.1.0',
     getPlatform: getPlatform,
+    // 3.0-5：供 UI 与 QA 读取原生/降级状态
+    isNative: function () {
+      var c = cap();
+      return !!(c && c.isNativePlatform && c.isNativePlatform());
+    },
+    keepAwakeBackend: function () { return awakeBackend; },
+    keepAwakeSupported: function () {
+      var c = cap();
+      if (c && (typeof c.nativePromise === 'function' || (c.Plugins && c.Plugins.KeepAwake))) return true;
+      return !!(global.navigator && 'wakeLock' in navigator);
+    },
     keepScreenAwake: keepScreenAwake,
     exportFile: exportFile,
     importFile: importFile,

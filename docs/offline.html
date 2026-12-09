@@ -220,6 +220,10 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
 .cfg-row input,.cfg-row select{width:100%;margin-top:5px;background:var(--panel2);border:1px solid var(--line);
   border-radius:8px;color:var(--ink);padding:8px;font-family:inherit;font-size:14px;min-height:38px}
 .cfg-row input[type=range]{padding:0;min-height:38px}
+.cfg-row input[type=checkbox]{width:auto;min-height:0;height:auto;margin:0 6px 0 0;padding:0;
+  vertical-align:middle;accent-color:#c8a45c}
+.cfg-hint{font-size:11px;color:var(--muted);align-self:center;flex:1;text-align:right;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cfg-modules{display:grid;grid-template-columns:1fr 1fr;grid-gap:6px}
 .cfg-modules label{font-size:12px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);
   border-radius:8px;padding:8px;display:flex;align-items:center}
@@ -533,9 +537,13 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
       <label>伴读换新（秒，0 关）
       <input id="cfgCompSec" type="number" min="0" max="600" step="5"></label></div>
 
+    <small class="label">常亮（可选，仅前台）</small>
+    <div class="cfg-row"><label><input id="cfgAwake" type="checkbox"> 保持屏幕常亮</label>
+      <span id="cfgAwakeState" class="cfg-hint"></span></div>
+
     <small class="label">显示栏目（左右切换按此顺序）</small>
     <div id="cfgModules" class="cfg-modules"></div>
-    <p class="footnote">配置只存本机。信息屏默认停在「默认栏目」，栏目手动左右切换；停在金句/伴读时按对应秒数自动换新（0 为不换）。左右滑动、点屏幕左右半区或点栏目名即可手动切换。顶部/底部留白用于避开固定的系统栏或外壳区域。</p>
+    <p class="footnote">配置只存本机。信息屏默认停在「默认栏目」，栏目手动左右切换；停在金句/伴读时按对应秒数自动换新（0 为不换）。左右滑动、点屏幕左右半区或点栏目名即可手动切换。顶部/底部留白用于避开固定的系统栏或外壳区域。屏幕常亮仅在本页处于前台时生效，切到后台或关闭页面会自动恢复系统息屏策略。</p>
     </div>
 
     <div class="cfg-actions">
@@ -582,34 +590,68 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     return 'web';
   }
 
-  // ---- 常亮：Web 用 Wake Lock；原生插件存在则优先用原生 ----
+  // ---- 常亮 ----
+  // Capacitor 6+（含 8）使用 ESM registerPlugin，window.Capacitor.Plugins 全局已不存在；
+  // 原生方法由 native-bridge 注入的 Capacitor.nativePromise(plugin, method, opts) 实际调用。
+  // 因此单文件 Web Core 无需打包 ESM，直接走该桥接即可真正驱动原生 KeepAwake 插件。
+  // 插件缺失 / 调用失败 / 非原生环境时，静默回退 Web Wake Lock API。
   var wakeLock = null;
-  function keepScreenAwake(on) {
-    try {
-      var c = cap();
-      if (c && c.Plugins && c.Plugins.KeepAwake) {
-        var p = c.Plugins.KeepAwake;
-        if (on) return Promise.resolve(p.keepAwake && p.keepAwake()).then(function () { return true; }).catch(function () { return false; });
-        return Promise.resolve(p.allowSleep && p.allowSleep()).then(function () { return true; }).catch(function () { return false; });
-      }
-    } catch (e) { /* 回退 Web */ }
+  var awakeBackend = 'none'; // 'native' | 'web' | 'unsupported' | 'none'
 
+  function nativeKeepAwake(on) {
+    var c = cap();
+    if (!c) return null;
+    var method = on ? 'keepAwake' : 'allowSleep';
+    // Capacitor 6+：nativePromise 桥接
+    if (typeof c.nativePromise === 'function' && (!c.isNativePlatform || c.isNativePlatform())) {
+      return Promise.resolve(c.nativePromise('KeepAwake', method, {}))
+        .then(function () { awakeBackend = 'native'; return true; })
+        .catch(function () { return null; }); // 插件未注册 -> 回退 Web
+    }
+    // Capacitor 5 及更早：全局 Plugins
+    if (c.Plugins && c.Plugins.KeepAwake) {
+      var p = c.Plugins.KeepAwake;
+      return Promise.resolve(p[method] && p[method]())
+        .then(function () { awakeBackend = 'native'; return true; })
+        .catch(function () { return null; });
+    }
+    return null;
+  }
+
+  function webKeepAwake(on) {
     try {
-      if (!('wakeLock' in navigator)) return Promise.resolve(false);
+      if (!global.navigator || !('wakeLock' in navigator)) {
+        awakeBackend = 'unsupported';
+        return Promise.resolve(false);
+      }
       if (on) {
-        if (wakeLock) return Promise.resolve(true);
+        if (wakeLock) { awakeBackend = 'web'; return Promise.resolve(true); }
         return navigator.wakeLock.request('screen').then(function (lock) {
           wakeLock = lock;
           if (lock.addEventListener) lock.addEventListener('release', function () { wakeLock = null; });
+          awakeBackend = 'web';
           return true;
-        }).catch(function () { return false; });
+        }).catch(function () { awakeBackend = 'unsupported'; return false; });
       }
       if (wakeLock) {
         try { wakeLock.release(); } catch (e) {}
         wakeLock = null;
       }
+      awakeBackend = 'web';
       return Promise.resolve(true);
-    } catch (e) { return Promise.resolve(false); }
+    } catch (e) { awakeBackend = 'unsupported'; return Promise.resolve(false); }
+  }
+
+  function keepScreenAwake(on) {
+    var n = null;
+    try { n = nativeKeepAwake(on); } catch (e) { n = null; }
+    if (n && typeof n.then === 'function') {
+      return n.then(function (ok) {
+        if (ok === true) return true;
+        return webKeepAwake(on);
+      });
+    }
+    return webKeepAwake(on);
   }
 
   // ---- 导出文件：Blob + <a download>；原生插件优先 ----
@@ -676,8 +718,19 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
   }
 
   var api = {
-    version: '1.0.0',
+    version: '1.1.0',
     getPlatform: getPlatform,
+    // 3.0-5：供 UI 与 QA 读取原生/降级状态
+    isNative: function () {
+      var c = cap();
+      return !!(c && c.isNativePlatform && c.isNativePlatform());
+    },
+    keepAwakeBackend: function () { return awakeBackend; },
+    keepAwakeSupported: function () {
+      var c = cap();
+      if (c && (typeof c.nativePromise === 'function' || (c.Plugins && c.Plugins.KeepAwake))) return true;
+      return !!(global.navigator && 'wakeLock' in navigator);
+    },
     keepScreenAwake: keepScreenAwake,
     exportFile: exportFile,
     importFile: importFile,
@@ -757,7 +810,8 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
         theme: 'dark', fontScale: 1, quoteSec: 180, companionSec: 600, habitSec: 3600,
         mode: 'screen', profile: 'auto', safeTop: 0, safeBottom: 0,
         screenScale: 1.3, screenModules: ALL_MODULES.slice(),
-        startModule: 'quote', screenQuoteSec: 20, screenCompanionSec: 40
+        startModule: 'quote', screenQuoteSec: 20, screenCompanionSec: 40,
+        keepAwake: false
       },
       idx: { quote: 0, companion: 0, habit: 0 },
       paused: { quote: false, companion: false, habit: false },
@@ -1061,6 +1115,13 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     $('cfgCompSec').value = st.screenCompanionSec;
     $('cfgTheme').value = st.theme;
     $('cfgMode').value = st.mode;
+    $('cfgAwake').checked = !!st.keepAwake;
+    try {
+      var dv = window.ZCDevice;
+      $('cfgAwakeState').textContent = !dv ? '能力层未加载'
+        : (!dv.keepAwakeSupported() ? '当前环境不支持'
+          : (dv.isNative() ? '原生常亮可用' : '浏览器常亮可用'));
+    } catch (e) { $('cfgAwakeState').textContent = ''; }
     var ps = $('cfgProfiles').getElementsByTagName('button');
     for (var i = 0; i < ps.length; i++) {
       ps[i].className = ps[i].getAttribute('data-profile') === st.profile ? 'active' : '';
@@ -1102,7 +1163,15 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     st.theme = $('cfgTheme').value;
     st.mode = $('cfgMode').value;
     st.screenModules = mods.length ? mods : ALL_MODULES.slice();
+    st.keepAwake = !!$('cfgAwake').checked;
     st.autoTuned = true;
+  }
+
+  // V3.0 / 3.0-5：按配置驱动原生或浏览器常亮，仅前台生效。
+  function applyKeepAwake() {
+    var dv = window.ZCDevice;
+    if (!dv || typeof dv.keepScreenAwake !== 'function') return;
+    try { dv.keepScreenAwake(!!S.settings.keepAwake); } catch (e) { /* 静默，不打断业务 */ }
   }
 
   function saveConfig() {
@@ -1110,6 +1179,7 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     save();
     closeConfig();
     applyScreenConfig();
+    applyKeepAwake();
     renderScreen();
     toast('配置已保存到本机');
   }
@@ -1120,6 +1190,7 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     save();
     openConfig();
     applyScreenConfig();
+    applyKeepAwake();
     toast('已恢复默认配置');
   }
 
@@ -1730,7 +1801,12 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
     },
     openConfig: openConfig, closeConfig: closeConfig,
     importData: doImport, validateImport: validateImport, backupKey: BACKUP_KEY,
-    device: function () { return window.ZCDevice || null; }
+    device: function () { return window.ZCDevice || null; },
+    keepAwake: applyKeepAwake,
+    keepAwakeBackend: function () {
+      var d = window.ZCDevice;
+      return d && d.keepAwakeBackend ? d.keepAwakeBackend() : 'none';
+    }
   };
 
   today();
@@ -1743,6 +1819,14 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
   } catch (e) { /* file:// 下忽略 */ }
   applyScreenConfig();
   bind();
+  applyKeepAwake();
+  // 3.0-5：切到后台释放常亮，回到前台按配置恢复；不承诺后台常亮。
+  document.addEventListener('visibilitychange', function () {
+    if (!window.ZCDevice) return;
+    try {
+      window.ZCDevice.keepScreenAwake(document.hidden ? false : !!S.settings.keepAwake);
+    } catch (e) { /* 静默 */ }
+  });
   var hash = (window.location.hash || '').replace('#', '');
   show(PAGES.indexOf(hash) >= 0 ? hash : 'overview');
   renderScreen();

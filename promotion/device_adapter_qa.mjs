@@ -81,7 +81,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed
 await t('device-exposed', async () => {
   const r = await evaluate("(function(){return {zc:!!(window.ZC&&ZC.device),d:!!window.ZCDevice,v:window.ZCDevice&&ZCDevice.version};})()");
   assert(r.zc && r.d, 'ZC.device / ZCDevice 缺失');
-  assert(r.v === '1.0.0', 'version=' + r.v);
+  assert(r.v === '1.1.0', 'version=' + r.v);
   return 'version=' + r.v;
 });
 
@@ -138,6 +138,90 @@ await t('zero-external-deps', async () => {
   const bad = /posthog|us\.i\.posthog|fetch\(|XMLHttpRequest|https?:\/\//.test(html);
   assert(!bad, '产物含外部依赖');
   return '零外部依赖';
+});
+
+// ---- 3.0-5：原生常亮桥接 + 配置开关 ----
+await t('native-keep-awake-bridge', async () => {
+  // 模拟 Capacitor 8 原生环境：无 Plugins 全局，仅 nativePromise 桥接
+  const r = await evaluate(`(async function(){
+    var calls=[];
+    window.Capacitor={
+      getPlatform:function(){return 'android';},
+      isNativePlatform:function(){return true;},
+      nativePromise:function(p,m,o){calls.push(p+'.'+m);return Promise.resolve({});}
+    };
+    var on=await ZCDevice.keepScreenAwake(true);
+    var off=await ZCDevice.keepScreenAwake(false);
+    var backend=ZCDevice.keepAwakeBackend();
+    var native=ZCDevice.isNative();
+    var supported=ZCDevice.keepAwakeSupported();
+    delete window.Capacitor;
+    return {on:on,off:off,backend:backend,native:native,supported:supported,calls:calls.join(',')};
+  })()`);
+  assert(r.on === true && r.off === true, JSON.stringify(r));
+  assert(r.backend === 'native', '未走原生后端: ' + r.backend);
+  assert(r.native === true && r.supported === true, JSON.stringify(r));
+  assert(r.calls === 'KeepAwake.keepAwake,KeepAwake.allowSleep', '方法名错误: ' + r.calls);
+  return r.calls + ' backend=' + r.backend;
+});
+
+await t('native-plugin-missing-falls-back-to-web', async () => {
+  // 原生桥接调用失败时应静默回退 Web Wake Lock，绝不抛异常
+  const r = await evaluate(`(async function(){
+    window.Capacitor={
+      isNativePlatform:function(){return true;},
+      nativePromise:function(){return Promise.reject(new Error('plugin not registered'));}
+    };
+    var ok=true, backend='';
+    try { await ZCDevice.keepScreenAwake(true); backend=ZCDevice.keepAwakeBackend(); }
+    catch(e){ ok=false; }
+    delete window.Capacitor;
+    return {ok:ok,backend:backend};
+  })()`);
+  assert(r.ok === true, '插件缺失时抛异常');
+  assert(r.backend !== 'none', '未进入任何后端: ' + r.backend);
+  return 'no-throw backend=' + r.backend;
+});
+
+await t('keep-awake-config-toggle-wired', async () => {
+  const r = await evaluate(`(function(){
+    var el=document.getElementById('cfgAwake');
+    var hint=document.getElementById('cfgAwakeState');
+    return {
+      checkbox:!!el, hint:!!hint,
+      defaultOff: ZC.state().settings.keepAwake === false,
+      zcHook: typeof ZC.keepAwake === 'function',
+      backendFn: typeof ZC.keepAwakeBackend === 'function'
+    };
+  })()`);
+  assert(r.checkbox && r.hint, '配置面板缺少常亮开关或状态提示');
+  assert(r.zcHook && r.backendFn, 'ZC 常亮接口未暴露');
+  assert(r.defaultOff, '默认应为关闭');
+  return 'checkbox+hint+hook+defaultOff';
+});
+
+await t('keep-awake-save-applies', async () => {
+  const r = await evaluate(`(function(){
+    ZC.openConfig();
+    var el=document.getElementById('cfgAwake');
+    el.checked=true;
+    document.getElementById('cfgSave').click();
+    var saved=ZC.state().settings.keepAwake;
+    // 复位，避免污染后续测试
+    ZC.setConfig({keepAwake:false});
+    return {saved:saved, restored:ZC.state().settings.keepAwake};
+  })()`);
+  assert(r.saved === true, '保存未写入 settings.keepAwake');
+  assert(r.restored === false, '复位失败');
+  return '保存链路 true -> 复位 false';
+});
+
+await t('keep-awake-visibility-source', async () => {
+  const fs = await import('node:fs/promises');
+  const src = await fs.readFile(path.join(ROOT, 'web', 'offline', 'app.js'), 'utf8');
+  assert(/visibilitychange/.test(src), '缺少前后台切换释放常亮');
+  assert(/applyKeepAwake/.test(src), '缺少 applyKeepAwake');
+  return '前后台切换 + 启动/保存/复位均接线';
 });
 
 const failed = results.filter((r) => !r.ok);

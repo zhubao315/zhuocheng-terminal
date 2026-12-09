@@ -67,7 +67,8 @@
         theme: 'dark', fontScale: 1, quoteSec: 180, companionSec: 600, habitSec: 3600,
         mode: 'screen', profile: 'auto', safeTop: 0, safeBottom: 0,
         screenScale: 1.3, screenModules: ALL_MODULES.slice(),
-        startModule: 'quote', screenQuoteSec: 20, screenCompanionSec: 40
+        startModule: 'quote', screenQuoteSec: 20, screenCompanionSec: 40,
+        keepAwake: false
       },
       idx: { quote: 0, companion: 0, habit: 0 },
       paused: { quote: false, companion: false, habit: false },
@@ -371,6 +372,13 @@
     $('cfgCompSec').value = st.screenCompanionSec;
     $('cfgTheme').value = st.theme;
     $('cfgMode').value = st.mode;
+    $('cfgAwake').checked = !!st.keepAwake;
+    try {
+      var dv = window.ZCDevice;
+      $('cfgAwakeState').textContent = !dv ? '能力层未加载'
+        : (!dv.keepAwakeSupported() ? '当前环境不支持'
+          : (dv.isNative() ? '原生常亮可用' : '浏览器常亮可用'));
+    } catch (e) { $('cfgAwakeState').textContent = ''; }
     var ps = $('cfgProfiles').getElementsByTagName('button');
     for (var i = 0; i < ps.length; i++) {
       ps[i].className = ps[i].getAttribute('data-profile') === st.profile ? 'active' : '';
@@ -412,7 +420,15 @@
     st.theme = $('cfgTheme').value;
     st.mode = $('cfgMode').value;
     st.screenModules = mods.length ? mods : ALL_MODULES.slice();
+    st.keepAwake = !!$('cfgAwake').checked;
     st.autoTuned = true;
+  }
+
+  // V3.0 / 3.0-5：按配置驱动原生或浏览器常亮，仅前台生效。
+  function applyKeepAwake() {
+    var dv = window.ZCDevice;
+    if (!dv || typeof dv.keepScreenAwake !== 'function') return;
+    try { dv.keepScreenAwake(!!S.settings.keepAwake); } catch (e) { /* 静默，不打断业务 */ }
   }
 
   function saveConfig() {
@@ -420,6 +436,7 @@
     save();
     closeConfig();
     applyScreenConfig();
+    applyKeepAwake();
     renderScreen();
     toast('配置已保存到本机');
   }
@@ -430,6 +447,7 @@
     save();
     openConfig();
     applyScreenConfig();
+    applyKeepAwake();
     toast('已恢复默认配置');
   }
 
@@ -1040,7 +1058,12 @@
     },
     openConfig: openConfig, closeConfig: closeConfig,
     importData: doImport, validateImport: validateImport, backupKey: BACKUP_KEY,
-    device: function () { return window.ZCDevice || null; }
+    device: function () { return window.ZCDevice || null; },
+    keepAwake: applyKeepAwake,
+    keepAwakeBackend: function () {
+      var d = window.ZCDevice;
+      return d && d.keepAwakeBackend ? d.keepAwakeBackend() : 'none';
+    }
   };
 
   today();
@@ -1053,6 +1076,14 @@
   } catch (e) { /* file:// 下忽略 */ }
   applyScreenConfig();
   bind();
+  applyKeepAwake();
+  // 3.0-5：切到后台释放常亮，回到前台按配置恢复；不承诺后台常亮。
+  document.addEventListener('visibilitychange', function () {
+    if (!window.ZCDevice) return;
+    try {
+      window.ZCDevice.keepScreenAwake(document.hidden ? false : !!S.settings.keepAwake);
+    } catch (e) { /* 静默 */ }
+  });
   var hash = (window.location.hash || '').replace('#', '');
   show(PAGES.indexOf(hash) >= 0 ? hash : 'overview');
   renderScreen();

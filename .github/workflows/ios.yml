@@ -1,0 +1,127 @@
+name: ios-build
+
+# V3.0 / 3.0-4：iOS 工程由 macOS runner 真正编译验证。
+# Windows 本机无法编译 iOS（须 macOS + Xcode），故由云端 runner 产出：
+#   - iOS Simulator 构建产物 App.app（CODE_SIGNING_ALLOWED=NO，无需签名证书）
+#   - 未签名 .ipa（Payload 打包，仅用于产物完整性校验，不能装真机）
+#
+# 注意：Windows 上生成的 ios/App/CapApp-SPM/Package.swift 本地依赖路径为反斜杠，
+#       SwiftPM 在 macOS 下无法解析。CI 中强制重新生成并规范化为 POSIX 分隔符。
+#
+# 触发：git tag v3.0.0 && git push origin v3.0.0，或手动 workflow_dispatch。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Select Xcode and show toolchain
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+          swift --version
+
+      - name: Build Web Core (single source)
+        run: |
+          python -X utf8 tools/build_offline_bundle.py
+          python -X utf8 tools/sync_capacitor_www.py
+
+      - name: Verify Web Core gates
+        run: python -X utf8 -m unittest tests.test_build_artifact -v
+
+      - name: Install Capacitor deps (locked)
+        working-directory: apps/mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Regenerate iOS SPM manifest on macOS
+        working-directory: apps/mobile
+        run: |
+          # Capacitor CLI 在 macOS 上重新生成 Package.swift（POSIX 路径）
+          rm -f ios/App/CapApp-SPM/Package.swift
+          npx cap sync ios
+          echo "=== Package.swift 依赖 ==="
+          cat ios/App/CapApp-SPM/Package.swift
+
+      - name: Normalize any remaining Windows separators
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('apps/mobile/ios/App/CapApp-SPM/Package.swift')
+          s = p.read_text(encoding='utf-8')
+          s2 = s.replace('\\', '/')
+          if s2 != s:
+              p.write_text(s2, encoding='utf-8')
+              print('normalized backslashes -> POSIX slashes')
+          else:
+              print('already POSIX')
+          assert '\\' not in p.read_text(encoding='utf-8'), 'still contains backslashes'
+          PY
+
+      - name: Resolve Swift Package dependencies
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project App.xcodeproj \
+            -scheme App \
+            -clonedSourcePackagesDirPath ../../../dist/spm-cache
+
+      - name: Build for iOS Simulator (no code signing)
+        working-directory: apps/mobile/ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../../../dist/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            clean build
+
+      - name: Package unsigned simulator IPA + SHA-256
+        run: |
+          set -euo pipefail
+          APP="$(find dist/derived/Build/Products -name 'App.app' -type d | head -1)"
+          echo "built app: $APP"
+          test -n "$APP"
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qr "zhuocheng-daily-${GITHUB_REF_NAME}-simulator.ipa" Payload)
+          rm -rf dist/Payload
+          cd dist
+          shasum -a 256 *.ipa > SHA256SUMS-ios.txt
+          cat SHA256SUMS-ios.txt
+
+      - name: Upload iOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhuocheng-ios-${{ github.ref_name }}
+          path: |
+            dist/*.ipa
+            dist/SHA256SUMS-ios.txt
+          if-no-files-found: error
+          retention-days: 30

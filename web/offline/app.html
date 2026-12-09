@@ -229,9 +229,13 @@
       <label>伴读换新（秒，0 关）
       <input id="cfgCompSec" type="number" min="0" max="600" step="5"></label></div>
 
+    <small class="label">常亮（可选，仅前台）</small>
+    <div class="cfg-row"><label><input id="cfgAwake" type="checkbox"> 保持屏幕常亮</label>
+      <span id="cfgAwakeState" class="cfg-hint"></span></div>
+
     <small class="label">显示栏目（左右切换按此顺序）</small>
     <div id="cfgModules" class="cfg-modules"></div>
-    <p class="footnote">配置只存本机。信息屏默认停在「默认栏目」，栏目手动左右切换；停在金句/伴读时按对应秒数自动换新（0 为不换）。左右滑动、点屏幕左右半区或点栏目名即可手动切换。顶部/底部留白用于避开固定的系统栏或外壳区域。</p>
+    <p class="footnote">配置只存本机。信息屏默认停在「默认栏目」，栏目手动左右切换；停在金句/伴读时按对应秒数自动换新（0 为不换）。左右滑动、点屏幕左右半区或点栏目名即可手动切换。顶部/底部留白用于避开固定的系统栏或外壳区域。屏幕常亮仅在本页处于前台时生效，切到后台或关闭页面会自动恢复系统息屏策略。</p>
     </div>
 
     <div class="cfg-actions">

@@ -41,3 +41,15 @@ apps/mobile/android/captures/
 *.jks
 *.keystore
 *.aab
+
+# CI 预览产物与本地下载包：正式安装包由 GitHub Release 分发，避免仓库膨胀
+releases/*-ci-preview/
+releases/*.apk
+
+# iOS 构建产物
+apps/mobile/ios/App/App/public/
+apps/mobile/ios/App/DerivedData/
+apps/mobile/ios/App/build/
+
+# API 推送脚本产生的临时标记
+.last_api_commit

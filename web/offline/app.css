@@ -204,6 +204,10 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
 .cfg-row input,.cfg-row select{width:100%;margin-top:5px;background:var(--panel2);border:1px solid var(--line);
   border-radius:8px;color:var(--ink);padding:8px;font-family:inherit;font-size:14px;min-height:38px}
 .cfg-row input[type=range]{padding:0;min-height:38px}
+.cfg-row input[type=checkbox]{width:auto;min-height:0;height:auto;margin:0 6px 0 0;padding:0;
+  vertical-align:middle;accent-color:#c8a45c}
+.cfg-hint{font-size:11px;color:var(--muted);align-self:center;flex:1;text-align:right;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cfg-modules{display:grid;grid-template-columns:1fr 1fr;grid-gap:6px}
 .cfg-modules label{font-size:12px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);
   border-radius:8px;padding:8px;display:flex;align-items:center}
