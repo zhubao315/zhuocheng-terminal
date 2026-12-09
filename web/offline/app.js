@@ -624,6 +624,15 @@
 
   function exportText(name, text, mime) {
     $('aOut').value = text;
+    // V3.0：优先走 DeviceAdapter（原生壳 / Wake Lock / 系统分享统一入口）；失败降级到内联实现
+    if (window.ZCDevice && typeof window.ZCDevice.exportFile === 'function') {
+      try {
+        window.ZCDevice.exportFile(name, text, mime).then(function (ok) {
+          toast(ok ? '已导出，同时显示在下方文本框，可直接复制' : '已显示在下方文本框，长按可复制');
+        });
+        return;
+      } catch (e) { /* 降级到内联实现 */ }
+    }
     try {
       var blob = new Blob([text], { type: mime + ';charset=utf-8' });
       var url = URL.createObjectURL(blob);
@@ -969,23 +978,34 @@
     };
     $('aMd').onclick = function () { exportText('拙诚日课-成长档案-' + today() + '.md', buildMarkdown(), 'text/markdown'); };
     $('aJson').onclick = function () { exportText('拙诚日课-成长档案-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json'); };
-    $('aImport').onclick = function () { $('aFile').click(); };
+    function handleImportText(text) {
+      // 先做只读校验，给出预览
+      var obj;
+      try { obj = JSON.parse(text); }
+      catch (err) { toast('恢复失败：文件不是有效的 JSON'); return; }
+      var err = validateImport(obj);
+      if (err) { toast('恢复失败：' + err); return; }
+      var days = Object.keys(obj.days).length;
+      var merge = window.confirm('备份含 ' + days + ' 天记录。\n\n【确定】合并到现有数据（推荐，不丢失）\n【取消】覆盖现有数据');
+      doImport(text, merge ? 'merge' : 'overwrite');
+    }
+    $('aImport').onclick = function () {
+      // V3.0：优先走 DeviceAdapter（原生壳统一文件选择器）；失败降级到内联 aFile
+      if (window.ZCDevice && typeof window.ZCDevice.importFile === 'function') {
+        try {
+          window.ZCDevice.importFile().then(function (text) {
+            if (text != null) handleImportText(text);
+          });
+          return;
+        } catch (e) { /* 降级到内联 input[file] */ }
+      }
+      $('aFile').click();
+    };
     $('aFile').onchange = function (e) {
       var f = e.target.files && e.target.files[0];
       if (!f) return;
       var reader = new FileReader();
-      reader.onload = function (ev) {
-        var text = String(ev.target.result || '');
-        // 先做只读校验，给出预览
-        var obj;
-        try { obj = JSON.parse(text); }
-        catch (err) { toast('恢复失败：文件不是有效的 JSON'); return; }
-        var err = validateImport(obj);
-        if (err) { toast('恢复失败：' + err); return; }
-        var days = Object.keys(obj.days).length;
-        var merge = window.confirm('备份含 ' + days + ' 天记录。\n\n【确定】合并到现有数据（推荐，不丢失）\n【取消】覆盖现有数据');
-        doImport(text, merge ? 'merge' : 'overwrite');
-      };
+      reader.onload = function (ev) { handleImportText(String(ev.target.result || '')); };
       reader.onerror = function () { toast('恢复失败：无法读取文件'); };
       reader.readAsText(f, 'utf-8');
       e.target.value = '';
@@ -1019,7 +1039,8 @@
       };
     },
     openConfig: openConfig, closeConfig: closeConfig,
-    importData: doImport, validateImport: validateImport, backupKey: BACKUP_KEY
+    importData: doImport, validateImport: validateImport, backupKey: BACKUP_KEY,
+    device: function () { return window.ZCDevice || null; }
   };
 
   today();

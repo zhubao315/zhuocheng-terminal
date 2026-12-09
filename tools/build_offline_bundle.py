@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TPL = ROOT / 'web' / 'offline' / 'app.html'
 CSS = ROOT / 'web' / 'offline' / 'app.css'
 JS = ROOT / 'web' / 'offline' / 'app.js'
+DEVICE = ROOT / 'web' / 'core' / 'device-adapter.js'
 DATA_DIR = ROOT / 'data'
 SW_TPL = ROOT / 'web' / 'pwa' / 'sw.template.js'
 PWA_CLIENT = ROOT / 'web' / 'pwa' / 'pwa-client.js'
@@ -45,9 +46,10 @@ def main():
     html = html.replace('/*__CSS__*/', CSS.read_text(encoding='utf-8'))
     html = html.replace('/*__VERSION_LINE__*/', 'window.ZC_VERSION=' + version_js + ';')
     html = html.replace('/*__DATA__*/', data_js)
+    html = html.replace('/*__DEVICE__*/', DEVICE.read_text(encoding='utf-8'))
     html = html.replace('/*__JS__*/', JS.read_text(encoding='utf-8'))
     # 构建期硬门禁：占位符必须全部替换，避免残缺产物
-    if '/*__VERSION_LINE__*/' in html or '/*__CSS__*/' in html or '/*__DATA__*/' in html or '/*__JS__*/' in html:
+    if '/*__VERSION_LINE__*/' in html or '/*__CSS__*/' in html or '/*__DATA__*/' in html or '/*__DEVICE__*/' in html or '/*__JS__*/' in html:
         raise SystemExit('构建失败：仍有未替换的占位符')
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding='utf-8')

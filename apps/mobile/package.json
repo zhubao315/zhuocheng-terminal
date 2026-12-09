@@ -1,0 +1,22 @@
+{
+  "name": "zhuocheng-daily-mobile",
+  "version": "2.1.4",
+  "private": true,
+  "description": "拙诚日课 · Capacitor 原生壳（复用统一 Web Core，Web 业务逻辑零重写）",
+  "scripts": {
+    "sync:www": "python -X utf8 ../../tools/sync_capacitor_www.py",
+    "cap:sync": "cap sync android",
+    "build:android": "cap build android"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor/android": "8.3.8",
+    "@capacitor/core": "8.3.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.8"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

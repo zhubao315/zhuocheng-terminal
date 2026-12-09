@@ -24,4 +24,20 @@ promotion/responsive-qa/
 promotion/logic-qa/
 promotion/pwa-qa/
 promotion/tablet-qa/
+promotion/device-qa/
+promotion/shell-qa/
 promotion/*-qa/.profile-*
+
+# Capacitor / V3.0 原生壳（www 由 tools/sync_capacitor_www.py 从 docs 生成，不入库）
+node_modules/
+apps/mobile/www/*
+!apps/mobile/www/.gitkeep
+apps/mobile/android/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+apps/mobile/android/app/build/
+apps/mobile/android/app/src/main/assets/public/
+apps/mobile/android/captures/
+*.jks
+*.keystore
+*.aab

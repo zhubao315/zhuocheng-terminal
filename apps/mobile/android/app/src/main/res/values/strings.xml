@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">拙诚日课</string>
+    <string name="title_activity_main">拙诚日课</string>
+    <string name="package_name">daily.zhuocheng.app</string>
+    <string name="custom_url_scheme">daily.zhuocheng.app</string>
+</resources>

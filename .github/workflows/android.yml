@@ -1,0 +1,121 @@
+name: android-release
+
+# V3.0 / 3.0-6：Tag 触发 Android 自动构建 + 签名 + SHA-256 + GitHub Release。
+# 签名密钥仅存 GitHub Secrets（ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD /
+# ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD），绝不入仓；构建在 runner 临时目录完成。
+#
+# 触发方式：git tag v3.0.0 && git push origin v3.0.0
+# 前置：需在仓库 Settings → Secrets and variables → Actions 配置四个密钥。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 36 + build-tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Web Core (single source)
+        run: |
+          python -X utf8 tools/build_offline_bundle.py
+          python -X utf8 tools/sync_capacitor_www.py
+
+      - name: Verify Web Core gates
+        run: python -X utf8 -m unittest tests.test_build_artifact -v
+
+      - name: Install Capacitor deps (locked)
+        working-directory: apps/mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Sync Capacitor Android
+        working-directory: apps/mobile
+        run: npx cap sync android
+
+      - name: Restore signing keystore from Secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::签名密钥未配置（ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD）"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zc-release.jks"
+          mkdir -p apps/mobile/android/keystore
+          cp "$RUNNER_TEMP/zc-release.jks" apps/mobile/android/keystore/release.jks
+          cat > apps/mobile/android/keystore.properties <<EOF
+          storeFile=keystore/release.jks
+          storePassword=$STORE_PASS
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASS
+          EOF
+          chmod 600 apps/mobile/android/keystore.properties
+
+      - name: Build signed AAB + APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean :app:bundleRelease :app:assembleRelease --no-daemon
+
+      - name: Collect artifacts + SHA-256
+        run: |
+          mkdir -p dist
+          cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab dist/zhuocheng-daily-${GITHUB_REF_NAME}.aab
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk dist/zhuocheng-daily-${GITHUB_REF_NAME}.apk
+          cd dist
+          sha256sum *.aab *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Verify signing (apksigner)
+        run: |
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs "dist/zhuocheng-daily-${GITHUB_REF_NAME}.apk" | head -20
+
+      - name: Purge keystore (security)
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/zc-release.jks"
+          rm -rf apps/mobile/android/keystore
+          echo "keystore purged"
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.aab
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            拙诚日课 V3.0 Capacitor 原生包（由 Tag ${GITHUB_REF_NAME} 自动构建）。
+            签名证书指纹见 workflow 日志 apksigner 输出；校验和见 SHA256SUMS.txt。
+            安装前请用 sha256sum -c SHA256SUMS.txt 校验。
+
+            注意：本包为原生 WebView 壳，业务逻辑与 PWA / 离线网页完全同源（Web Core 单一真源）。

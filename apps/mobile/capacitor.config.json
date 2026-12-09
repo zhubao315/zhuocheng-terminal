@@ -1,0 +1,15 @@
+{
+  "appId": "daily.zhuocheng.app",
+  "appName": "拙诚日课",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "KeepAwake": {}
+  }
+}

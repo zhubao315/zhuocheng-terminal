@@ -61,6 +61,10 @@
 | `docs/offline.html`（网页单文件） | 🧪 模拟器 | 构建期注入版本、零外部依赖、语料内嵌 999+999，各视口 QA 通过 |
 | APK v2.1.4（PhoneBox 承载） | ✅ 真机 | 2,456,840 字节，SHA `0e315dd5…6c446`，红米 Note 2 历史验证；**本轮 V2.5 未重打 APK** |
 | PWA 缓存版本 `zc-shell-2.1.4` | 🧪 模拟器 | 真实停服离线启动通过 |
+| Capacitor 原生壳（V3.0） | 🧪 模拟器（工程就绪） | `apps/mobile/www/index.html` 与 `docs/offline.html` 字节一致、ZC/999 金句/DeviceAdapter/六栏目正常、零外部依赖（6/6）；**未构建 APK/AAB，未真机安装** |
+| Capacitor Android APK/AAB | ⬜ 未验证 | 本机无 JDK/Gradle，由 `.github/workflows/android.yml` 云端构建，尚未实跑 |
+| iOS Xcode 工程 | ⬜ 未验证 | 需 macOS + Xcode，本机 Windows 无环境 |
+| 原生常亮开关 | ⬜ 未验证 | KeepAwake 插件已集成、Web Wake Lock 降级可用，真机未验证 |
 
 ## 三、本轮（V2.5）发现并修复的真实缺陷
 
@@ -82,8 +86,13 @@ node promotion/pwa_qa.mjs
 # 逻辑回归
 node promotion/logic_qa.mjs
 
+# V3.0：DeviceAdapter + Capacitor 工程骨架
+node promotion/device_adapter_qa.mjs
+node promotion/capacitor_shell_qa.mjs
+
 # 构建产物门禁（跨平台，CI 可跑）
 python -X utf8 tools/build_offline_bundle.py
+python -X utf8 tools/sync_capacitor_www.py
 python -X utf8 -m unittest discover tests -v
 ```
 

@@ -1,5 +1,16 @@
 # 更新日志
 
+## v2.1.4 V3.0 原生壳工程化（2026-12-09 续）· 一套 Web Core 双端复用
+
+本轮完成 V3.0 中**不依赖原生构建工具**的全部工程任务。本机无 JDK/Gradle/Xcode，Android APK/AAB 与 iOS 工程**未构建、未真机验证**，交付的是可复现的工程配置与 CI 定义，如实标注。
+
+- **Capacitor 工程骨架（3.0-1）**：新增 `apps/mobile/`（Capacitor 8.3.8，兼容本机 Node 22；9.x 需 Node 24 故不采用）。`tools/sync_capacitor_www.py` 把 `docs/offline.html` 同步为 `www/index.html`——**单一 Web Core，禁止双端重写业务**，字节一致门禁。`npx cap add android` 已生成真实 Gradle 工程（applicationId `daily.zhuocheng.app`，minSdk 24 兼容 Android 9）。模拟器 QA 6/6。
+- **DeviceAdapter 能力抽象层（3.0-2）**：新增 `web/core/device-adapter.js`，统一 `getPlatform/keepScreenAwake/exportFile/importFile/shareFile` 五能力，Web 降级（Wake Lock / Blob 下载 / FileReader / Web Share）；`app.js` 的导出/导入已优先走该层并保留降级。模拟器 QA 9/9，零外部依赖。
+- **原生常亮（3.0-5）**：集成 `@capacitor-community/keep-awake@8.0.1`（与 Capacitor 8 兼容）；Capacitor 8 插件经 ESM 注册，Web Wake Lock 降级在现代 WebView 可用；真机开关未验证。
+- **Android CI（3.0-6）**：新增 `.github/workflows/android.yml`，Tag 触发 → JDK 21 + Node 22 + Android SDK 36 → 构建 Web Core → `npm ci` + `cap sync` → **Secrets 恢复签名 keystore（4 项，构建后清除）** → Gradle bundleRelease/assembleRelease → apksigner 验签 → SHA-256 → GitHub Release。YAML 语法校验通过；云端未实跑。
+- **迁移评估（3.0-7）**：新增 `docs/11-v3-migration.md`，明确旧 PhoneBox 包与新 Capacitor 壳因**包名 + WebView origin 不同**，localStorage 不互通，必须走 V2.2 的 JSON 导出/导入桥接；旧包保留策略与用户话术。
+- **诚实边界**：3.0-3/4/5 的 APK/AAB 构建、Xcode 工程、真机常亮均**未验证**（本机无 JDK/Gradle/Xcode）。工程配置就绪，待 CI 云端产出安装包后真机验证。
+
 ## v2.1.4 PWA 多端增强（2026-12-09 续）· V2.5 工程闭环
 
 本轮完成 V2.5 PWA 多端版全部 7 项任务，仍用**无头 Chrome + CDP 设备模拟（虚机模拟器）**验证。版本号保持 v2.1.4，APK 未重打（签名指纹与 SHA 不变）；改动集中在网页产物、PWA 新文件与工程脚本。
