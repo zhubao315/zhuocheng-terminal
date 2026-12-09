@@ -13,6 +13,7 @@ TPL = ROOT / 'web' / 'offline' / 'app.html'
 CSS = ROOT / 'web' / 'offline' / 'app.css'
 JS = ROOT / 'web' / 'offline' / 'app.js'
 DATA_DIR = ROOT / 'data'
+VERSION_FILE = ROOT / 'version.json'
 OUT = ROOT / 'docs' / 'offline.html'
 
 
@@ -33,14 +34,22 @@ def main():
     # 避免语料中的 < 或行分隔符提前关闭 script 标签
     data_js = data_js.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
 
+    version = json.loads(VERSION_FILE.read_text(encoding='utf-8'))
+    version_js = json.dumps(version, ensure_ascii=False, separators=(',', ':'))
+
     html = TPL.read_text(encoding='utf-8')
     html = html.replace('/*__CSS__*/', CSS.read_text(encoding='utf-8'))
+    html = html.replace('/*__VERSION_LINE__*/', 'window.ZC_VERSION=' + version_js + ';')
     html = html.replace('/*__DATA__*/', data_js)
     html = html.replace('/*__JS__*/', JS.read_text(encoding='utf-8'))
+    # 构建期硬门禁：占位符必须全部替换，避免残缺产物
+    if '/*__VERSION_LINE__*/' in html or '/*__CSS__*/' in html or '/*__DATA__*/' in html or '/*__JS__*/' in html:
+        raise SystemExit('构建失败：仍有未替换的占位符')
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding='utf-8')
 
     print('built', OUT)
+    print('version:', version['app'], '/ corpus', version['corpus'], '/ schema', version['schema'], '/ cache', version['cache'])
     print('items:', ', '.join('%s=%d' % (k, len(v)) for k, v in payload.items()))
     print('size:', OUT.stat().st_size, 'bytes')
 

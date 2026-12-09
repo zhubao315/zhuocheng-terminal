@@ -19,7 +19,13 @@ jobs:
         run: pip install -r requirements.txt
       - name: Unit tests
         run: python -X utf8 -m unittest discover tests -v
+      - name: Build offline artifact (verify reproducible from source)
+        run: python -X utf8 tools/build_offline_bundle.py
+      - name: Build artifact gate (version single source + zero external deps)
+        run: python -X utf8 -m unittest tests.test_build_artifact -v
       - name: Corpus validation
         run: python -X utf8 tools/validate_corpus.py
       - name: Hub dry-run check
         run: PHONEBOX_DATA_DIR=$(pwd)/data python -X utf8 scripts/daily_hub.py --check
+      # 浏览器级 QA（响应式 320/375/390/430 + 核心逻辑）在本地「虚机模拟器」执行，
+      # 脚本见 promotion/responsive_qa.mjs 与 promotion/logic_qa.mjs；CI 不含 Windows Chrome，故不在 CI 运行。

@@ -1,4 +1,4 @@
-/* 拙诚日课 · 全离线版 2.0 —— 无外链字体 / 无外部图片 / 兼容旧 Android WebView */
+/* 拙诚日课 · 全离线版 2.1 —— 无外链字体 / 无外部图片 / 兼容旧 Android WebView */
 :root{
   --bg:#0f1318; --panel:#171d24; --panel2:#1e2630; --ink:#e9e2d2;
   --muted:#94a0aa; --line:#2b3540; --gold:#d8a657; --teal:#5eead4;
@@ -273,4 +273,30 @@ body:not(.screen-mode) #cfgBtn{bottom:100px}
 @media (max-width:360px){
   .hero blockquote{font-size:22px}.big-quote{font-size:26px}.brand-text small{font-size:8px}
   #tabs button{font-size:9px}
+}
+/* 320px 窄竖屏（如 320×691 模拟器视口）：进一步压缩信息屏，保证 12 条日课与档案七行完整可见、顶栏不换行 */
+@media (max-width:360px) and (orientation:portrait){
+  body.screen-mode #screen{padding-left:10px;padding-right:10px}
+  .screen-top{font-size:10px;letter-spacing:0}
+  .screen-top>span{white-space:nowrap;min-width:0}
+  .screen-tag{font-size:11px;letter-spacing:.1em;white-space:nowrap}
+  .screen-tag i{margin-right:5px}
+  .screen-body{padding:0.5vh 0}
+  .sc-kicker{font-size:calc(11px*var(--screen-scale));margin-bottom:0.5vh}
+  /* 日课：2 列 6 行压入可视区，退出/进入不裁首尾 */
+  .sc-grid{grid-gap:4px;margin-top:0.5vh}
+  .sc-item{min-height:50px;padding:5px 6px;font-size:calc(11px*var(--screen-scale));line-height:1.25}
+  .sc-item .tick{width:15px;height:15px;flex-basis:15px;margin-right:5px}
+  .sc-tip{font-size:calc(10px*var(--screen-scale));margin-top:0.5vh}
+  /* 档案：统计卡与七日行压缩，末行不被栏目条遮挡 */
+  .sc-stats{grid-gap:6px;margin-top:0}
+  .sc-stat{padding:6px 8px}
+  .sc-stat small{font-size:calc(11px*var(--screen-scale))}
+  .sc-stat b{font-size:calc(24px*var(--screen-scale));line-height:1.25;margin-top:1px}
+  .sc-week{margin-top:0.5vh}
+  .sc-week .week-row{font-size:calc(11px*var(--screen-scale));margin-top:2px}
+  .sc-week .week-row span:first-child{width:64px;flex-basis:64px}
+  .sc-week .week-bar{height:7px}
+  .screen-nav button{font-size:10px;padding:3px 7px}
+  .screen-hint{font-size:10px}
 }

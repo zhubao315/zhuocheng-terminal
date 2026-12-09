@@ -24,24 +24,24 @@ V2.2 稳定与统一  ──┬──> V2.5 PWA 多端 ──> V3.0 原生 App �
 
 | 编号 | 任务 | 修改文件 | 依赖 | 交付物 | 验收门禁 |
 |---|---|---|---|---|---|
-| 2.2-1 | 建立版本单一真源 `version.json`（app/corpus/schema/cache 四版本），构建期注入产物 | `version.json`(新)、`tools/build_offline_bundle.py`、`tools/build_offline_apk.py` | — | 一处改版本，四处同步 | 改版本号后构建，产物四处标识一致 |
+| 2.2-1 ✅ 已完成（2026-12-09） | 建立版本单一真源 `version.json`（app/corpus/schema/cache 四版本），构建期注入产物 | `version.json`(新)、`tools/build_offline_bundle.py`、`web/offline/app.html` | — | 一处改版本，四处同步 | 已验证：产物 `window.ZC_VERSION` 与文件一致；源码残留 2.0 标识已清理 |
 | 2.2-2 | 统一现有版本标识：`offline.html` 标题 2.0→2.1、`07-releases.md` v2.1.2→v2.1.3 | `web/offline/app.html`、`docs/07-releases.md` | 2.2-1 | 标识一致 | 官网 / README / 产物 / CHANGELOG 四处一致 |
 | 2.2-3 | **实现数据导入恢复**：FileReader → schema 校验 → 预览 → 合并/覆盖 → 回滚 | `web/offline/app.html`、`web/offline/app.js` | — | 双向数据通道 | 导出→清空→导入→数据逐字段一致 |
 | 2.2-4 | 迁移前自动备份 + 幂等迁移 + 失败回滚 | `web/offline/app.js` | 2.2-3 | 安全迁移 | 旧 v2 数据迁移无损，重复迁移不重复 |
-| 2.2-5 | 前端单元测试基线（选句/日期/统计/迁移/导出导入） | `tests/test_web_core.py`(新)、`.github/workflows/ci.yml` | — | 前端回归保护 | CI 运行前端纯逻辑测试通过 |
-| 2.2-6 | 响应式基线审计：320/375/390/430px 截图与溢出检查 | `promotion/responsive-qa.mjs`(新) | — | 视觉回归基线 | 各尺寸无横向滚动、无遮挡 |
+| 2.2-5 ✅ 已完成（2026-12-09） | 前端单元测试基线（选句/日期/统计/迁移/导出导入） | `promotion/logic_qa.mjs`(新)、`tests/test_build_artifact.py`(新)、`.github/workflows/ci.yml` | — | 前端回归保护 | 浏览器级逻辑 QA 12/12 通过；产物门禁 6/6 通过并接入 CI（共 28 Python 测试通过） |
+| 2.2-6 ✅ 已完成（2026-12-09） | 响应式基线审计：320/375/390/430px 截图与溢出检查 | `promotion/responsive_qa.mjs`(新)、`web/offline/app.css` | — | 视觉回归基线 | 修复 320px 竖屏日课溢出 139px / 档案溢出 15px；复测 90/90 通过、零 JS 错误、40 张截图 |
 | 2.2-7 | 更新路线图与仓库治理文档（ARCHITECTURE / ROADMAP / PRIVACY / DATA_SCHEMA） | 根目录 + `docs/` | — | 工程形象 | 链接有效、状态如实 |
 
 **V2.2 验收标准**（对齐测评 10.1）：
 
-- [ ] 官网、源码、APK 对应同一版本
-- [ ] 现有日课与收藏迁移无损
-- [ ] 断网后核心功能正常
-- [ ] 导出后**可完整恢复**
-- [ ] 320px 起无布局溢出
-- [ ] 核心业务回归测试通过
-- [ ] 红米 Note 2 继续验证通过
-- [ ] 信息屏保持安静、手动切换体验
+- [x] 官网、源码、APK 对应同一版本（v2.1.4；version.json 单一真源已注入产物）
+- [x] 现有日课与收藏迁移无损（逻辑 QA 覆盖）
+- [x] 断网后核心功能正常（产物门禁零外部依赖 6/6）
+- [x] 导出后**可完整恢复**（导入校验/覆盖/合并/回滚 4 项通过）
+- [x] 320px 起无布局溢出（响应式 QA 90/90，修复两处真实溢出）
+- [x] 核心业务回归测试通过（Python 28/28 + 浏览器逻辑 12/12）
+- [ ] 红米 Note 2 继续验证通过（本次无真机连接，沿用 v2.1.4 历史真机记录，未复测）
+- [x] 信息屏保持安静、手动切换体验（响应式 QA 六栏目逐项通过）
 
 ---
 
@@ -124,6 +124,20 @@ V2.2 稳定与统一  ──┬──> V2.5 PWA 多端 ──> V3.0 原生 App �
 | 设计 Token | Color / Typography / Spacing / Safe Area / Breakpoints，日间夜间双主题 | V2.5 起 |
 | 版本单一真源 | `version.json` 驱动 app / corpus / schema / cache 四版本 | V2.2 起 |
 | 每周进度检查 | 自动检查 GitHub 提交、CI 结果、Pages 构建与版本一致性 | 全程 |
+
+---
+
+## V2.2 验证方法：虚机模拟器（无真机路径）
+
+本机无红米 Note 2 真机连接、无原生 Android AVD，V2.2 的浏览器级验证改由**无头 Chrome + CDP 设备模拟**完成（脚本位于 `promotion/`，无需额外 npm 依赖，使用系统 Chrome）：
+
+| 脚本 | 覆盖 | 结果（2026-12-09） |
+|---|---|---|
+| `promotion/responsive_qa.mjs` | 320/375/390/430px 竖屏，信息屏六栏目 + 完整模式七页的横向溢出、内容裁切、配置面板开关、版本一致性 | 90/90 通过，0 JS 错误，40 张截图于 `promotion/responsive-qa/` |
+| `promotion/logic_qa.mjs` | 语料规模、选句索引、日期键、日课打卡往返、导入校验/覆盖/合并/回滚 | 12/12 通过 |
+| `tests/test_build_artifact.py` | 版本单一真源、零外部依赖、占位符、语料规模（跨平台，CI 运行） | 6/6 通过 |
+
+运行方式：`node promotion/responsive_qa.mjs`、`node promotion/logic_qa.mjs`（需 Windows 系统 Chrome）。截图与报告目录已在 `.gitignore` 排除，可用脚本随时复现。**诚实边界**：以上为桌面 Chromium 设备模拟，不等同于红米 Note 2 真机；真机项仍按 `docs/07-releases.md` 的历史验证记录为准，未重新连接设备。
 
 ---
 

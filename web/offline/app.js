@@ -1,4 +1,5 @@
-/* 拙诚日课 · 全离线版 2.0
+/* 拙诚日课 · 全离线版 2.1 信息屏
+   版本由 version.json 构建期注入（window.ZC_VERSION）；本文件勿手改版本串。
    所有内容来自内嵌 DATA，所有状态存于 localStorage。
    不访问网络、不调用 API、不依赖电脑端。兼容 Chromium 80 级 WebView。 */
 (function () {
@@ -997,6 +998,7 @@
   }
 
   window.ZC = {
+    version: window.ZC_VERSION || null,
     show: show, advance: advance, state: function () { return S; },
     screenNext: function () { screenStep(1); },
     screenPrev: function () { screenStep(-1); },

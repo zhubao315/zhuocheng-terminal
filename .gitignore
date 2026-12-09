@@ -20,3 +20,6 @@ __pycache__/
 promotion/offline-qa/
 promotion/screen-qa/
 promotion/screen-manual-qa/
+promotion/responsive-qa/
+promotion/logic-qa/
+promotion/*-qa/.profile-*
