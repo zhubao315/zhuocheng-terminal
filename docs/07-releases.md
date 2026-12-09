@@ -21,6 +21,8 @@
 | 下载地址 | https://github.com/zhubao315/zhuocheng-terminal/releases/tag/v3.0.0 |
 | 与旧包关系 | 旧 PhoneBox 包名为 `net.oxog.phonebox.deskpanel`，**包名不同，不能覆盖安装**；旧数据须用 V2.2 的 JSON 导出/导入迁移（见 `docs/11-v3-migration.md`） |
 | 真机验证 | ⬜ 未验证（云端构建 + apksigner 验签通过，未安装到物理设备） |
+| iOS 模拟器包 | `zhuocheng-daily-main-simulator.ipa`，**1,732,071 字节**，SHA-256 `c109163294c98effffe8921f78f16d7002f87e5ade083bf6b757260ea5a2b19b`；由 main 分支（含 workflow 修复）的 `workflow_dispatch` 构建，含 `Payload/App.app` 与内嵌 Web Core；**未签名，不能装真机** |
+| iOS 构建记录 | `v3.0.0` Tag 触发时的 iOS run 是 workflow 修复前的历史失败记录；最终修复后在 main 分支 dispatch 全绿（run `48263263085`）。Tag 未移动，避免重构建改变已发布 APK 的 SHA |
 
 ```bash
 # 从 GitHub Release 下载后校验

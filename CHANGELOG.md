@@ -11,7 +11,7 @@
 - **3.0-5 原生常亮真正接线（🧪 模拟器验证）**：修正 `web/core/device-adapter.js` —— Capacitor 8 已无 `Capacitor.Plugins` 全局，改用 native-bridge 注入的 `Capacitor.nativePromise('KeepAwake', 'keepAwake'|'allowSleep')` 真正驱动原生插件；插件缺失静默回退 Web Wake Lock。配置面板新增「保持屏幕常亮」开关（默认关），启动/保存/恢复默认/前后台切换均按配置驱动，切后台释放、不承诺后台常亮。新增 `isNative`/`keepAwakeBackend`/`keepAwakeSupported` 与 `ZC.keepAwake` 接口供验证。QA 从 9 项扩到 **14/14**，含 mock 原生环境断言方法名与后端。
 - **工程工具**：新增 `promotion/api_push_tree.py`（git 传输被代理阻断时，用 Git Data API 基于 base_tree 单次 commit 批量推送，支持二进制 blob）；`promotion/git_push_with_pat.py` 保留常规路径。
 - **回归**：Python 28/28 + 产物门禁 6/6；6 套虚机模拟器 QA 合计 **228 项零失败**（响应式 90、逻辑 12、PWA 32、平板 74、设备适配 14、Capacitor 壳 6）。
-- **诚实边界**：Android/iOS **真机安装与常亮真机效果未验证**；CI 自签证书仅用于可安装验证，非长期发布签名；iOS 产物为模拟器未签名 IPA，真机 IPA 需 Apple 开发者签名；`v3.0.0` 与旧 PhoneBox 包（包名 `net.oxog.phonebox.deskpanel`）**不能覆盖安装**，数据须走 JSON 导出/导入迁移（见 `docs/11-v3-migration.md`）。
+- **诚实边界**：Android/iOS **真机安装与常亮真机效果未验证**；CI 自签证书仅用于可安装验证，非长期发布签名；iOS 产物为模拟器未签名 IPA，真机 IPA 需 Apple 开发者签名；`v3.0.0` 与旧 PhoneBox 包（包名 `net.oxog.phonebox.deskpanel`）**不能覆盖安装**，数据须走 JSON 导出/导入迁移（见 `docs/11-v3-migration.md`）。另：`v3.0.0` Tag 触发时的 iOS run 使用修复前的 workflow，属历史失败记录；iOS 最终构建在 main 分支（含 workflow 修复）dispatch 验证全绿，Tag 未移动以免重构建改变已发布 APK 的 SHA。
 
 ## v2.1.4 V3.0 原生壳工程化（2026-12-09 续）· 一套 Web Core 双端复用
 
