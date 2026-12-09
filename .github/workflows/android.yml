@@ -36,11 +36,19 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform 36 + build-tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      # GitHub-hosted runner 预装 Android SDK（/usr/local/lib/android/sdk）。
+      # setup-android@v3 会因更新已废弃的 'tools' 包失败，故直接使用 runner 自带 SDK。
+      - name: Set up Android SDK (runner preinstalled)
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort | tail -1)"
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "SDKMGR=$SDKMGR" >> "$GITHUB_ENV"
+          echo "sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          "$SDKMGR" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDKMGR" --list_installed | grep -E 'android-36|36\.0\.0' || true
 
       - name: Build Web Core (single source)
         run: |
@@ -118,7 +126,6 @@ jobs:
 
       - name: Verify signing (apksigner)
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort | tail -1)"
           echo "apksigner: $APKSIGNER"
           "$APKSIGNER" verify --print-certs "dist/zhuocheng-daily-${GITHUB_REF_NAME}.apk" | head -20
