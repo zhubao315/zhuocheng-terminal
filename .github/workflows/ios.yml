@@ -64,19 +64,27 @@ jobs:
           echo "=== Package.swift 依赖 ==="
           cat ios/App/CapApp-SPM/Package.swift
 
-      - name: Normalize any remaining Windows separators
+      - name: Normalize SPM manifest (paths + version)
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
           p = Path('apps/mobile/ios/App/CapApp-SPM/Package.swift')
           s = p.read_text(encoding='utf-8')
+          # 1) Windows 反斜杠 -> POSIX 分隔符（本机在 Windows 生成工程）
           s2 = s.replace('\\', '/')
+          # 2) capacitor-swift-pm 的 git tag 发布滞后于 npm 包：@capacitor/ios 8.3.8
+          #    没有对应 SPM tag（8.3.x 最高为 8.3.7，经 GitHub API 核实），映射到同 minor 版本。
+          s2 = re.sub(r'(exact:\s*")8\.3\.8(")', r'\g<1>8.3.7\g<2>', s2)
           if s2 != s:
               p.write_text(s2, encoding='utf-8')
-              print('normalized backslashes -> POSIX slashes')
+              print('normalized paths + mapped SPM version 8.3.8 -> 8.3.7')
           else:
-              print('already POSIX')
-          assert '\\' not in p.read_text(encoding='utf-8'), 'still contains backslashes'
+              print('already normalized')
+          t = p.read_text(encoding='utf-8')
+          assert '\\' not in t, 'still contains backslashes'
+          assert 'exact: "8.3.8"' not in t, 'SPM version still unmapped'
+          print(t)
           PY
 
       - name: Resolve Swift Package dependencies
