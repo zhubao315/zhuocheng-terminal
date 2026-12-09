@@ -93,7 +93,7 @@ jobs:
           xcodebuild -resolvePackageDependencies \
             -project App.xcodeproj \
             -scheme App \
-            -clonedSourcePackagesDirPath ../../../dist/spm-cache
+            -clonedSourcePackagesDirPath "$GITHUB_WORKSPACE/dist/spm-cache"
 
       - name: Build for iOS Simulator (no code signing)
         working-directory: apps/mobile/ios/App
@@ -105,7 +105,7 @@ jobs:
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ../../../dist/derived \
+            -derivedDataPath "$GITHUB_WORKSPACE/dist/derived" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             clean build
@@ -113,14 +113,17 @@ jobs:
       - name: Package unsigned simulator IPA + SHA-256
         run: |
           set -euo pipefail
-          APP="$(find dist/derived/Build/Products -name 'App.app' -type d | head -1)"
+          DIST="$GITHUB_WORKSPACE/dist"
+          echo "=== derivedData 目录 ==="
+          find "$DIST/derived" -maxdepth 3 -type d 2>/dev/null | head -20 || true
+          APP="$(find "$DIST/derived/Build/Products" -name '*.app' -type d 2>/dev/null | head -1)"
           echo "built app: $APP"
-          test -n "$APP"
-          mkdir -p dist/Payload
-          cp -R "$APP" dist/Payload/
-          (cd dist && zip -qr "zhuocheng-daily-${GITHUB_REF_NAME}-simulator.ipa" Payload)
-          rm -rf dist/Payload
-          cd dist
+          test -n "$APP" && test -d "$APP"
+          mkdir -p "$DIST/Payload"
+          cp -R "$APP" "$DIST/Payload/"
+          (cd "$DIST" && zip -qr "zhuocheng-daily-${GITHUB_REF_NAME}-simulator.ipa" Payload)
+          rm -rf "$DIST/Payload"
+          cd "$DIST"
           shasum -a 256 *.ipa > SHA256SUMS-ios.txt
           cat SHA256SUMS-ios.txt
 
