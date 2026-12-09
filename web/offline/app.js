@@ -636,10 +636,95 @@
     }
   }
 
+  // ---- 数据恢复：校验 → 预览 → 合并/覆盖 → 失败回滚 ----
+  var BACKUP_KEY = KEY + '.backup';
+
+  function validateImport(obj) {
+    if (!obj || typeof obj !== 'object') return '文件不是有效的数据对象';
+    if (obj.v !== 2) return '数据版本不匹配（需要 v2，实际 ' + obj.v + '）';
+    if (!obj.days || typeof obj.days !== 'object') return '缺少每日记录（days）';
+    if (!obj.favs || typeof obj.favs !== 'object') return '缺少收藏（favs）';
+    // 逐日字段校验：任何一条结构异常都拒绝，避免脏数据写入
+    for (var k in obj.days) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return '非法日期键：' + k;
+      var d = obj.days[k];
+      if (!d || typeof d !== 'object') return '日期 ' + k + ' 的记录损坏';
+      if (d.rike && typeof d.rike !== 'object') return '日期 ' + k + ' 的日课记录损坏';
+      if (d.habits && typeof d.habits !== 'object') return '日期 ' + k + ' 的习惯记录损坏';
+      if (d.sits && !Array.isArray(d.sits)) return '日期 ' + k + ' 的静坐记录损坏';
+      if (d.notes && !Array.isArray(d.notes)) return '日期 ' + k + ' 的省身记录损坏';
+    }
+    return null;
+  }
+
+  function mergeImport(cur, inc) {
+    // 合并策略：按日期并集；同一天以「字段非空更多」的一方为准，绝不丢弃任一侧记录。
+    var out = JSON.parse(JSON.stringify(cur));
+    var k, f;
+    for (k in inc.days) {
+      if (!out.days[k]) { out.days[k] = inc.days[k]; continue; }
+      var a = out.days[k], b = inc.days[k];
+      for (f in ['rike', 'habits']) {
+        var af = a[f] || {}, bf = b[f] || {};
+        for (var i in bf) { if (!(i in af) || !af[i]) af[i] = bf[i]; }
+        a[f] = af;
+      }
+      a.sits = (a.sits || []).concat(b.sits || []);
+      a.notes = (a.notes || []).concat(b.notes || []);
+    }
+    ['quote', 'companion'].forEach(function (t) {
+      var have = out.favs[t] || [], add = (inc.favs && inc.favs[t]) || [];
+      add.forEach(function (v) { if (have.indexOf(v) < 0) have.push(v); });
+      out.favs[t] = have;
+    });
+    return out;
+  }
+
+  function doImport(text, mode) {
+    var obj;
+    try { obj = JSON.parse(text); }
+    catch (e) { toast('恢复失败：文件不是有效的 JSON'); return; }
+    var err = validateImport(obj);
+    if (err) { toast('恢复失败：' + err); return; }
+    // 导入前自动备份当前数据（仅保留最近一份）
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(S)); } catch (e) {}
+    var prev = S;
+    try {
+      var next = mode === 'merge' ? mergeImport(prev, obj) : normalizeObj(JSON.parse(JSON.stringify(obj)));
+      localStorage.setItem(KEY, JSON.stringify(next));
+      S = load();
+      applyScreenConfig(); renderScreen();
+      if (currentPage === 'archive') renderPage('archive');
+      renderPage(currentPage);
+      var days = Object.keys(S.days).length;
+      toast('恢复成功：现有 ' + days + ' 天记录' + (mode === 'merge' ? '（已合并）' : '（已覆盖）'));
+    } catch (e) {
+      // 失败回滚
+      try { localStorage.setItem(KEY, JSON.stringify(prev)); S = load(); } catch (e2) {}
+      toast('恢复失败，已回滚到导入前的数据');
+    }
+  }
+
+  // 归一化（覆盖模式）：纯函数，镜像 load() 的字段补全，不触碰 localStorage
+  function normalizeObj(obj) {
+    var d = defaults(), k;
+    if (!obj.settings) obj.settings = d.settings;
+    if (!obj.idx) obj.idx = d.idx;
+    if (!obj.paused) obj.paused = d.paused;
+    if (!obj.favs) obj.favs = d.favs;
+    for (k in d.settings) { if (obj.settings[k] == null) obj.settings[k] = d.settings[k]; }
+    for (k in d.idx) { if (obj.idx[k] == null) obj.idx[k] = d.idx[k]; }
+    for (k in d.paused) { if (obj.paused[k] == null) obj.paused[k] = d.paused[k]; }
+    if (!obj.favs.quote) obj.favs.quote = [];
+    if (!obj.favs.companion) obj.favs.companion = [];
+    obj.v = 2;
+    return obj;
+  }
+
   function tick() {
     var now = Date.now();
-    // 信息屏是静态常亮屏：栏目不自动切换、内容不自动换新，只有时钟在走。
-    // 自动轮换仅在「完整交互」模式保留。
+    // 栏目不自动切换：信息屏由用户手动左右切换，完整模式走底部导航。
+    // 内容换新：完整模式按 quoteSec/companionSec/habitSec；信息屏按 screenQuoteSec/screenCompanionSec（0 = 关）。
     if (S.settings.mode !== 'screen') {
       var cfg = { quote: S.settings.quoteSec, companion: S.settings.companionSec, habit: S.settings.habitSec };
       var changed = false;
@@ -883,6 +968,27 @@
     };
     $('aMd').onclick = function () { exportText('拙诚日课-成长档案-' + today() + '.md', buildMarkdown(), 'text/markdown'); };
     $('aJson').onclick = function () { exportText('拙诚日课-成长档案-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json'); };
+    $('aImport').onclick = function () { $('aFile').click(); };
+    $('aFile').onchange = function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var text = String(ev.target.result || '');
+        // 先做只读校验，给出预览
+        var obj;
+        try { obj = JSON.parse(text); }
+        catch (err) { toast('恢复失败：文件不是有效的 JSON'); return; }
+        var err = validateImport(obj);
+        if (err) { toast('恢复失败：' + err); return; }
+        var days = Object.keys(obj.days).length;
+        var merge = window.confirm('备份含 ' + days + ' 天记录。\n\n【确定】合并到现有数据（推荐，不丢失）\n【取消】覆盖现有数据');
+        doImport(text, merge ? 'merge' : 'overwrite');
+      };
+      reader.onerror = function () { toast('恢复失败：无法读取文件'); };
+      reader.readAsText(f, 'utf-8');
+      e.target.value = '';
+    };
 
     window.onhashchange = function () {
       var h = (window.location.hash || '').replace('#', '');
@@ -910,7 +1016,8 @@
         start: S.settings.startModule, autoRotate: false
       };
     },
-    openConfig: openConfig, closeConfig: closeConfig
+    openConfig: openConfig, closeConfig: closeConfig,
+    importData: doImport, validateImport: validateImport, backupKey: BACKUP_KEY
   };
 
   today();

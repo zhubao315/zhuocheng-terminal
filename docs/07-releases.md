@@ -4,10 +4,10 @@
 
 | 项目 | 值 |
 |---|---|
-| 版本 | v2.1.2 · 全离线版 2.1 信息屏（PhoneBox 基座 0.9.29，仅承载 WebView） |
+| 版本 | v2.1.4 · 全离线版 2.1 信息屏（PhoneBox 基座 0.9.29，仅承载 WebView） |
 | 文件 | `releases/zhuocheng-offline-2.0.apk`（Pages 镜像：`docs/releases/`） |
-| 大小 | **2,455,047 字节** |
-| SHA-256 | `51e55549e47b77136fc77f5e012b66e5eea7f904ed90dfb6c0731ee960454cf3` |
+| 大小 | **2,456,840 字节** |
+| SHA-256 | `0e315dd5aa3dd6e11769506e29c444ab55462075402a82e16484508e5786c446` |
 | 签名 | v1（JAR）+ v2（APK Signature Scheme v2），同一密钥 |
 | 证书 SHA-256 指纹 | `fe7a86a5e0a3b7776fbcbedd6595d879f33a999a4fcf10154639eadc5f90e5be` |
 | 包名 | `net.oxog.phonebox.deskpanel` |
@@ -33,7 +33,7 @@ curl -O https://zhubao315.github.io/zhuocheng-terminal/releases/zhuocheng-offlin
 curl -O https://raw.githubusercontent.com/zhubao315/zhuocheng-terminal/main/releases/zhuocheng-offline-2.0.apk
 
 sha256sum zhuocheng-offline-2.0.apk
-# 应输出 51e55549e47b77136fc77f5e012b66e5eea7f904ed90dfb6c0731ee960454cf3
+# 应输出 0e315dd5aa3dd6e11769506e29c444ab55462075402a82e16484508e5786c446
 
 # 签名指纹（需本机已有 .keys/；签名器 --fingerprint 会拒绝身份不完整）
 python scripts/sign_apk_v2.py --fingerprint

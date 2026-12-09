@@ -21,19 +21,22 @@ if not TOKEN:
 REPO = 'zhubao315/zhuocheng-terminal'
 BRANCH = 'main'
 ROOT = 'D:/tmp/workbuddy-data-cn/2026-11-23-09-54-19/phonebox/zhuocheng-terminal'
-MSG = 'v2.1.3 screen rike tap-to-check: '
+MSG = 'v2.1.4 V2.2 data restore + version unify: '
 
 FILES = [
     'CHANGELOG.md',
     'README.md',
     'docs/index.html',
     'docs/07-releases.md',
+    'docs/09-v3-audit.md',
+    'docs/10-v3-implementation-plan.md',
     'docs/offline.html',
     'docs/releases/zhuocheng-offline-2.0.apk',
     'releases/zhuocheng-offline-2.0.apk',
-    'releases/zhuocheng-2.1.3.apk',
-    'web/offline/app.css',
+    'releases/zhuocheng-2.1.4.apk',
+    'web/offline/app.html',
     'web/offline/app.js',
+    'promotion/import_restore_qa.mjs',
     'promotion/api_push_offline20.py',
 ]
 
