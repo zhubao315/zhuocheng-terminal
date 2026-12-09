@@ -1,6 +1,36 @@
 # 07 · 发布与校验（Releases）
 
-## 当前正式产物（全离线版 2.1）
+## 当前正式产物 · V3.0 原生壳（Tag v3.0.0）
+
+> 版本语义：`v3.0.0` 是 V3.0 原生壳工程的发布里程碑标签；应用内部版本（`version.json` / `ZC_VERSION` / APK `versionName`）仍为 `2.1.4`，Web Core 单一真源未变。
+
+| 项目 | 值 |
+|---|---|
+| 发布标签 | `v3.0.0`（GitHub Release 已创建，非 draft） |
+| 安装包 | `zhuocheng-daily-v3.0.0.apk` |
+| APK 大小 | **3,296,570 字节** |
+| APK SHA-256 | `6929ab461b7522ac14ef5434b1a842e66d4db2f5e339d1b820ceedd48324ea11` |
+| 应用包 | `zhuocheng-daily-v3.0.0.aab` |
+| AAB 大小 | **3,151,391 字节** |
+| AAB SHA-256 | `9a322538113f2996b3ff0bea53e8a4370b87b5dbfce19c1790b9c108b6a5fa9b` |
+| 签名 | CI 自签临时证书；APK 含 **v2 APK Signing Block**，`apksigner verify --print-certs` 通过。证书指纹见 workflow 日志（非长期发布签名，后续配置 4 项 Secrets 即切换正式密钥） |
+| 包名 | `daily.zhuocheng.app` |
+| minSdk / targetSdk / compileSdk | 24（Android 7.0+） / 36 / 36 |
+| 构建链 | Capacitor 8.3.8 + AGP 8.13.0 + Gradle 8.14.3 + JDK 21；`.github/workflows/android.yml` 云端 runner 执行 `bundleRelease`/`assembleRelease` |
+| 内嵌 Web Core | `assets/public/index.html`，含 `ZC_VERSION`、`ZCDevice`、`cfgAwake` 常亮开关、`nativePromise` 原生桥接，与 `docs/offline.html` 同源 |
+| 下载地址 | https://github.com/zhubao315/zhuocheng-terminal/releases/tag/v3.0.0 |
+| 与旧包关系 | 旧 PhoneBox 包名为 `net.oxog.phonebox.deskpanel`，**包名不同，不能覆盖安装**；旧数据须用 V2.2 的 JSON 导出/导入迁移（见 `docs/11-v3-migration.md`） |
+| 真机验证 | ⬜ 未验证（云端构建 + apksigner 验签通过，未安装到物理设备） |
+
+```bash
+# 从 GitHub Release 下载后校验
+sha256sum zhuocheng-daily-v3.0.0.apk
+# 期望：6929ab461b7522ac14ef5434b1a842e66d4db2f5e339d1b820ceedd48324ea11
+```
+
+本机同名文件位于 `releases/`（`.gitignore` 排除，正式包通过 Release 分发，避免仓库膨胀）。
+
+## 上一代正式产物（全离线版 2.1 · PhoneBox 基座）
 
 | 项目 | 值 |
 |---|---|

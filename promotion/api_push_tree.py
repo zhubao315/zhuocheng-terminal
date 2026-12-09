@@ -71,13 +71,16 @@ def collect():
 
 
 def main():
-    message = sys.argv[1] if len(sys.argv) > 1 else 'chore: sync worktree via API'
+    args = sys.argv[1:]
+    message = args[0] if args else 'chore: sync worktree via API'
+    # 可选：显式指定文件清单，避免把已推送但本地 HEAD 未对齐的文件重复提交
+    files = args[1:] if len(args) > 1 else None
     ref = api('GET', '/git/refs/heads/main')
     main_sha = ref['object']['sha']
     base_tree = api('GET', '/git/commits/' + main_sha)['tree']['sha']
     print('remote main:', main_sha[:7], 'base tree:', base_tree[:7])
 
-    files = collect()
+    files = sorted(files) if files is not None else collect()
     print('changed files:', len(files))
     if not files:
         print('nothing to push')

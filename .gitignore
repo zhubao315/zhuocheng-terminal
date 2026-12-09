@@ -45,6 +45,8 @@ apps/mobile/android/captures/
 # CI 预览产物与本地下载包：正式安装包由 GitHub Release 分发，避免仓库膨胀
 releases/*-ci-preview/
 releases/*.apk
+releases/*.ipa
+releases/SHA256SUMS*.txt
 
 # iOS 构建产物
 apps/mobile/ios/App/App/public/

@@ -1,5 +1,18 @@
 # 更新日志
 
+## v3.0.0 · V3.0 原生构建闭环（2026-12-09）· 3.0-3 / 3.0-4 / 3.0-5
+
+**版本语义**：`v3.0.0` 是 V3.0 原生壳工程的发布里程碑标签；应用内部版本（`version.json`、`ZC_VERSION`、APK `versionName`）仍为 `2.1.4`，Web Core 单一真源未变。两者标识不同维度，不构成版本分裂。
+
+上一轮将 3.0-3/4/5 判为「本机无法构建」并停在工程配置层；本轮重新验证约束后，改走 **GitHub Actions 云端 runner 真正编译**，把 3 项全部做出可验证产物。
+
+- **3.0-3 Android APK/AAB 真正产出（✅ 云端构建）**：定位并修复两处阻塞——① `android.yml` 在 Secrets 为空时直接 `exit 1`，改为「有 Secrets 用正式密钥 / 无 Secrets 生成 CI 自签临时证书」，两种情况都产出可安装包；② `android-actions/setup-android@v3` 因更新已废弃的 `tools` 包失败，改用 runner 自带 SDK。Tag `v3.0.0` 触发后 `bundleRelease`/`assembleRelease`/`apksigner verify`/artifact 上传全部 success。**GitHub Release v3.0.0 已创建**，`zhuocheng-daily-v3.0.0.apk` 3,296,570 字节（SHA-256 `6929ab46…ea11`）、`.aab` 3,151,391 字节（SHA-256 `9a322538…5a9b`），含 v2 APK Signing Block。包名 `daily.zhuocheng.app`，minSdk 24 / targetSdk 36。
+- **3.0-4 iOS Xcode 工程 + macOS CI（✅ 工程生成 / 云端编译）**：`npx cap add ios` 生成完整工程（`Info.plist` 显示名「拙诚日课」、bundle id `daily.zhuocheng.app`、iOS 15+、iPhone+iPad、LaunchScreen、Assets.xcassets、SPM `Package.swift` 含 KeepAwake 插件）；新增 `.github/workflows/ios.yml`，在 `macos-15` runner 上 `cap sync ios` → SPM 解析 → `xcodebuild` 模拟器构建 → 打包未签名 IPA → SHA-256 → artifact。修复两类真实缺陷：Windows 生成的 `Package.swift` 反斜杠路径在 macOS 无法解析（CI 强制重生成 + 规范化）；`capacitor-swift-pm` 的 git tag 发布滞后于 npm（`8.3.8` 不存在，8.3.x 最高 `8.3.7`，映射同 minor 版本）。
+- **3.0-5 原生常亮真正接线（🧪 模拟器验证）**：修正 `web/core/device-adapter.js` —— Capacitor 8 已无 `Capacitor.Plugins` 全局，改用 native-bridge 注入的 `Capacitor.nativePromise('KeepAwake', 'keepAwake'|'allowSleep')` 真正驱动原生插件；插件缺失静默回退 Web Wake Lock。配置面板新增「保持屏幕常亮」开关（默认关），启动/保存/恢复默认/前后台切换均按配置驱动，切后台释放、不承诺后台常亮。新增 `isNative`/`keepAwakeBackend`/`keepAwakeSupported` 与 `ZC.keepAwake` 接口供验证。QA 从 9 项扩到 **14/14**，含 mock 原生环境断言方法名与后端。
+- **工程工具**：新增 `promotion/api_push_tree.py`（git 传输被代理阻断时，用 Git Data API 基于 base_tree 单次 commit 批量推送，支持二进制 blob）；`promotion/git_push_with_pat.py` 保留常规路径。
+- **回归**：Python 28/28 + 产物门禁 6/6；6 套虚机模拟器 QA 合计 **228 项零失败**（响应式 90、逻辑 12、PWA 32、平板 74、设备适配 14、Capacitor 壳 6）。
+- **诚实边界**：Android/iOS **真机安装与常亮真机效果未验证**；CI 自签证书仅用于可安装验证，非长期发布签名；iOS 产物为模拟器未签名 IPA，真机 IPA 需 Apple 开发者签名；`v3.0.0` 与旧 PhoneBox 包（包名 `net.oxog.phonebox.deskpanel`）**不能覆盖安装**，数据须走 JSON 导出/导入迁移（见 `docs/11-v3-migration.md`）。
+
 ## v2.1.4 V3.0 原生壳工程化（2026-12-09 续）· 一套 Web Core 双端复用
 
 本轮完成 V3.0 中**不依赖原生构建工具**的全部工程任务。本机无 JDK/Gradle/Xcode，Android APK/AAB 与 iOS 工程**未构建、未真机验证**，交付的是可复现的工程配置与 CI 定义，如实标注。

@@ -80,26 +80,28 @@ V2.2 稳定与统一  ──┬──> V2.5 PWA 多端 ──> V3.0 原生 App �
 
 | 编号 | 任务 | 依赖 | 交付物 | 验收门禁 |
 |---|---|---|---|---|
-| 3.0-1 | Capacitor 工程初始化，复用统一 Web Core，禁止双端重写业务 | 2.5 | ✅ 完成 | `apps/mobile/` Capacitor 8.3.8 + 真实 Android 工程；www 由 `sync_capacitor_www.py` 从 docs 单一真源同步；模拟器 QA 6/6，字节一致 |
-| 3.0-2 | DeviceAdapter：`keepScreenAwake` / `getPlatform` / `exportFile` / `importFile` / `shareFile` | 3.0-1 | ✅ 完成 | `web/core/device-adapter.js`，Web 降级 5 能力；QA 9/9；app.js 导出/导入已接线 |
-| 3.0-3 | Android APK / AAB：Gradle 构建、签名分离、沉浸式状态栏、返回键处理 | 3.0-2 | 🧪 工程就绪，未构建 | Gradle 工程 + signingConfigs 已配置；**本机无 JDK/Gradle，APK/AAB 未构建**，由 CI 云端产出 |
-| 3.0-4 | iOS Xcode 工程：iPhone / iPad、安全区、启动屏、分享 Sheet | 3.0-2 | ⬜ 未验证 | **需 macOS + Xcode**，本机 Windows 无此环境，如实标注 |
-| 3.0-5 | 原生常亮开关（前台可选，不承诺后台无限运行） | 3.0-2 | 🧪 能力就绪，未真机验 | `@capacitor-community/keep-awake@8.0.1` 已集成；Web Wake Lock 降级可用；真机开关未验证 |
-| 3.0-6 | CI：Android 自动构建 + 签名验证 + SHA-256 + GitHub Release；iOS 单独 macOS runner | 3.0-3 | ✅ 配置完成 | `.github/workflows/android.yml`：Tag 触发、Secrets 签名、SHA-256、apksigner、密钥构建后清除；YAML 校验通过；**云端未实跑** |
+| 3.0-1 | Capacitor 工程初始化，复用统一 Web Core，禁止双端重写业务 | 2.5 | ✅ 完成 | `apps/mobile/` Capacitor 8.3.8 + 真实 Android/iOS 工程；www 由 `sync_capacitor_www.py` 从 docs 单一真源同步；模拟器 QA 6/6，字节一致 |
+| 3.0-2 | DeviceAdapter：`keepScreenAwake` / `getPlatform` / `exportFile` / `importFile` / `shareFile` | 3.0-1 | ✅ 完成 | `web/core/device-adapter.js`，Web 降级 5 能力；QA 14/14；app.js 导出/导入已接线 |
+| 3.0-3 | Android APK / AAB：Gradle 构建、签名分离 | 3.0-2 | ✅ 云端构建完成 | 修复 CI 两处阻塞（Secrets 空直接退出 / `setup-android` 更新废弃 `tools` 包失败）；Tag `v3.0.0` 触发 `assembleRelease`/`bundleRelease`/`apksigner verify` 全 success，**GitHub Release 已发布**：APK 3,296,570 B / AAB 3,151,391 B，包名 `daily.zhuocheng.app`，minSdk 24 |
+| 3.0-4 | iOS Xcode 工程：iPhone / iPad、安全区、启动屏 | 3.0-2 | ✅ 工程生成 + 云端编译 | `cap add ios` 生成完整工程（Info.plist / LaunchScreen / Assets / SPM）；`.github/workflows/ios.yml` 在 `macos-15` runner 完成 `cap sync ios` → SPM 解析 → `xcodebuild` 模拟器构建 → 未签名 IPA；修复 SPM tag `8.3.8`→`8.3.7` 与 Windows 反斜杠路径 |
+| 3.0-5 | 原生常亮开关（前台可选，不承诺后台无限运行） | 3.0-2 | 🧪 接线完成，模拟器验证 | 修正 `Capacitor.Plugins` → `Capacitor.nativePromise('KeepAwake',...)` 真正驱动原生插件；配置面板开关 + 启动/保存/恢复默认/前后台释放；QA 14/14 含 mock 原生环境断言方法名与后端；**真机效果未验证** |
+| 3.0-6 | CI：Android 自动构建 + 签名验证 + SHA-256 + GitHub Release；iOS 单独 macOS runner | 3.0-3 | ✅ 实跑通过 | `android.yml` 云端全绿并发布 Release；`ios.yml` 云端编译通过；签名支持 Secrets / CI 自签双模式，密钥构建后清除 |
 | 3.0-7 | 迁移评估：旧 PhoneBox APK → 新 Capacitor 容器，不直接废弃旧包 | 3.0-3 | ✅ 完成 | `docs/11-v3-migration.md`：JSON 导出/导入桥接（因包名+origin 不同，localStorage 不互通），旧包保留策略 |
 
 **V3.0 验收标准**（诚实标注）：
 
-- [x] 未经真机验证的功能全部标注「未验证」
-- [x] 签名密钥仅存 GitHub Secrets（CI 配置层面，无明文入仓）
 - [x] 一套 Web Core 双端复用（www 字节一致，禁止双端重写）
-- [ ] Android 真机安装 + 离线运行 + 常亮开关验证（**未验证**，本机无 JDK 未构建 APK）
-- [ ] iPhone / iPad 真机或可靠设备环境验证（**未验证**，需 macOS + Xcode）
+- [x] Android APK/AAB 由 CI 真正构建、apksigner 验签、SHA-256 可校验、Release 可下载
+- [x] iOS Xcode 工程在 macOS runner 真正编译通过
+- [x] 原生常亮走 `nativePromise` 桥接并有可操作开关，模拟器 QA 覆盖
+- [x] 签名密钥仅存 GitHub Secrets 或 CI 临时自签，无明文入仓、构建后清除
+- [x] 未经真机验证的功能全部标注「未验证」
+- [ ] Android 真机安装 + 离线运行 + 常亮开关验证（**未验证**）
+- [ ] iPhone / iPad 真机验证 + Apple 签名 IPA（**未验证**）
 
-**本机环境约束（决定性）**：无 JDK（仅 JRE 8）、无 Gradle、Android SDK 仅 platform-tools、无 Android Studio、Windows 无 Xcode。
-因此 3.0-3/4/5 的**真机构建与验证不可在本机执行**，交付的是工程配置与 CI 定义，由云端 runner 完成构建。
+**本机环境约束与绕过路径**：无 JDK（仅 JRE 8）、无 Gradle、Android SDK 仅 platform-tools、Windows 无 Xcode；官方工具下载源（Adoptium / dl.google.com / services.gradle.org）不可达。因此不搭本机工具链，改用 **GitHub Actions 云端 runner**（ubuntu-latest 预装 Android SDK、macos-15 预装 Xcode）真正编译，产物经 artifact API 取回本地。git 传输被代理阻断，改用 GitHub Git Data API（`promotion/api_push_tree.py`）基于 base_tree 单次 commit 推送。
 
-**本轮交付验证**：Capacitor 骨架 QA 6/6、DeviceAdapter QA 9/9，合计 15 项零失败；两处 YAML 语法校验通过。
+**本轮交付验证**：Python 28/28 + 产物门禁 6/6；6 套虚机模拟器 QA 合计 228 项零失败；Android CI 全绿并发布 Release；iOS CI 编译步骤通过。
 
 ---
 

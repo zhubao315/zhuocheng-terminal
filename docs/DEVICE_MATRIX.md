@@ -61,15 +61,24 @@
 | `docs/offline.html`（网页单文件） | 🧪 模拟器 | 构建期注入版本、零外部依赖、语料内嵌 999+999，各视口 QA 通过 |
 | APK v2.1.4（PhoneBox 承载） | ✅ 真机 | 2,456,840 字节，SHA `0e315dd5…6c446`，红米 Note 2 历史验证；**本轮 V2.5 未重打 APK** |
 | PWA 缓存版本 `zc-shell-2.1.4` | 🧪 模拟器 | 真实停服离线启动通过 |
-| Capacitor 原生壳（V3.0） | 🧪 模拟器（工程就绪） | `apps/mobile/www/index.html` 与 `docs/offline.html` 字节一致、ZC/999 金句/DeviceAdapter/六栏目正常、零外部依赖（6/6）；**未构建 APK/AAB，未真机安装** |
-| Capacitor Android APK/AAB | ⬜ 未验证 | 本机无 JDK/Gradle，由 `.github/workflows/android.yml` 云端构建，尚未实跑 |
-| iOS Xcode 工程 | ⬜ 未验证 | 需 macOS + Xcode，本机 Windows 无环境 |
-| 原生常亮开关 | ⬜ 未验证 | KeepAwake 插件已集成、Web Wake Lock 降级可用，真机未验证 |
+| Capacitor 原生壳（V3.0） | 🧪 模拟器 + ✅ 云端编译 | `apps/mobile/www/index.html` 与 `docs/offline.html` 字节一致、ZC/999 金句/DeviceAdapter/六栏目正常、零外部依赖（6/6）；Android 与 iOS 双端工程均由云端 runner 编译通过 |
+| Capacitor Android APK/AAB | ✅ 云端构建（未真机） | Tag `v3.0.0`：`assembleRelease` / `bundleRelease` / `apksigner verify` 全 success；APK 3,296,570 B（SHA `6929ab46…ea11`）含 v2 签名块，AAB 3,151,391 B；GitHub Release 已发布 |
+| iOS Xcode 工程 | ✅ 云端编译（未真机） | `macos-15` + Xcode：`cap sync ios` → SPM 解析 → `xcodebuild` 模拟器构建 success，产出未签名 simulator IPA；真机 IPA 需 Apple 开发者签名，未验证 |
+| 原生常亮开关 | 🧪 模拟器验证（未真机） | `Capacitor.nativePromise('KeepAwake', 'keepAwake'\|'allowSleep')` 真正接线；配置面板开关 + 启动/保存/复位/前后台释放；QA 14/14 含 mock 原生环境断言；真机效果未验证 |
 
 ## 三、本轮（V2.5）发现并修复的真实缺陷
 
 1. **Service Worker scope 判断错误（P0）**：`url.pathname.indexOf(self.registration.scope)` 拿路径比完整 URL，永远不匹配，导致 SW 从不 `respondWith`。在线时被网络掩盖，离线时白屏。修复为 `new URL(scope).pathname` 后比较。证据：修复前离线 3 项失败、修复后 32/32 通过。
 2. **iOS 安全区未叠加**：信息屏 padding 只用用户配置的 `--safe-top`，未叠加 `env(safe-area-inset-top)`，刘海屏 standalone 模式会遮挡顶栏。已修复并在产物静态 QA 中校验。
+
+## 三之二、V3.0 原生构建发现并修复的真实缺陷
+
+1. **Android CI 从未产出任何 APK（P0）**：`android.yml` 在签名 Secrets 为空时直接 `exit 1`，而 `build.gradle` 仅在 `keystore.properties` 存在时才定义 release 签名，导致打 Tag 必然失败且 `app-release.apk` 不存在。修复为「有 Secrets 用正式密钥 / 无 Secrets 生成 CI 自签临时证书」双模式，两种情况都产出可安装包，并补充 artifact 上传。
+2. **`setup-android@v3` 使整个 job 中止**：该 action 内部 `sdkmanager` 尝试更新已废弃的 `tools` 包失败（`Failed to find package 'tools'`），后续 14 步全部 skipped。GitHub-hosted runner 本就预装 Android SDK，移除该 action，改用 runner 自带 SDK 补齐 platform/build-tools。
+3. **原生常亮实际未生效**：Capacitor 8 用 ESM `registerPlugin`，`window.Capacitor.Plugins` 全局已不存在，原检测永远不命中。修复为走 native-bridge 注入的 `Capacitor.nativePromise(plugin, method, opts)`，并保留插件缺失时回退 Web Wake Lock。
+4. **iOS `Package.swift` 的 Windows 反斜杠路径**：本机在 Windows 生成工程，本地依赖路径写成 `..\..\..\node_modules\...`，SwiftPM 在 macOS 下无法解析。CI 强制重生成并规范化为 POSIX 分隔符。
+5. **SPM 版本 tag 与 npm 包不同步**：`capacitor-swift-pm` 无 `8.3.8` tag（8.3.x 最高 `8.3.7`，经 GitHub API 核实），`xcodebuild -resolvePackageDependencies` 直接失败。映射为同 minor 的 `8.3.7` 后编译通过。
+6. **iOS 打包路径层级错误**：`-derivedDataPath ../../../dist/derived` 从 `apps/mobile/ios/App` 只退到 `apps/`，与打包步骤的仓库根 `dist/` 不一致。改用 `$GITHUB_WORKSPACE` 绝对路径。
 
 ## 四、复现命令
 
@@ -94,6 +103,13 @@ node promotion/capacitor_shell_qa.mjs
 python -X utf8 tools/build_offline_bundle.py
 python -X utf8 tools/sync_capacitor_www.py
 python -X utf8 -m unittest discover tests -v
+
+# V3.0 云端原生构建（GitHub Actions）
+#   Android：推送 tag v* 或 dispatch .github/workflows/android.yml
+#   iOS   ：推送 tag v* 或 dispatch .github/workflows/ios.yml（macos-15 runner）
+#   产物  ：Actions artifact + GitHub Release（Android）
+# git 传输被代理阻断时的批量推送
+python -X utf8 promotion/api_push_tree.py "提交信息"
 ```
 
 > 以上浏览器 QA 依赖本机 Chrome（脚本内路径为 Windows），属**桌面 Chromium 设备模拟**，

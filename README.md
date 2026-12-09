@@ -13,6 +13,8 @@
 
 **全离线 APK 下载**：<https://zhubao315.github.io/zhuocheng-terminal/releases/zhuocheng-offline-2.0.apk>（v1+v2 双签，2,456,840 字节，SHA-256 `0e315dd5aa3dd6e11769506e29c444ab55462075402a82e16484508e5786c446`）
 
+**V3.0 原生版**：<https://github.com/zhubao315/zhuocheng-terminal/releases/tag/v3.0.0>（Capacitor 原生壳：Android APK/AAB 由 GitHub Actions 云端构建并验签；iOS Xcode 工程在 macOS runner 编译通过；包名 `daily.zhuocheng.app`，与旧 PhoneBox 包不能覆盖安装，数据走 JSON 导出/导入迁移）
+
 ## 命名与发布规范（三者统一）
 
 | 项目 | 内容 |
